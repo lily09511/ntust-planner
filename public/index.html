@@ -141,7 +141,7 @@ aside{overflow-y:auto}
   <h1>台科大排課助手</h1>
   <span class="chip" id="who"></span>
   <div class="stat"><span><b id="sCr">0</b>學分</span><span><b id="sN">0</b>門</span><span id="sBadWrap"><b id="sBad">0</b>衝堂</span></div>
-  <button class="ghostbtn" id="btnReset">重新設定</button>
+  <button class="ghostbtn" id="btnGroup">群組</button><button class="ghostbtn" id="btnReset">重新設定</button>
 </header>
 <div class="wrap">
 <aside>
@@ -252,6 +252,48 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 </style>
 <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mTitle" id="dlg"></div>
 </div>
+<div id="gv" hidden>
+<style>
+#gv{position:fixed;inset:0;z-index:55;background:var(--bg);overflow-y:auto}
+#gv .gw{max-width:1200px;margin:0 auto;padding:16px 20px 60px;display:grid;gap:16px}
+#gv .gtop{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+#gv .gtop h2{font-size:26px;margin-inline-end:auto}
+.gcode{font:700 20px/1 ui-monospace,monospace;letter-spacing:.08em;color:var(--acc)}
+.gforms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.gforms form{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+.gforms h3{font-size:18px}
+#gmem{display:flex;flex-wrap:wrap;gap:8px}
+#gmem label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:6px 12px;color:var(--ink);font-size:14px;cursor:pointer}
+#gmem input{width:18px;height:18px;accent-color:var(--acc)}
+#gmem small{color:var(--mute)}
+#ggrid{display:grid;grid-template-rows:34px repeat(14,40px);min-width:560px}
+#ggrid .gc{border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line);display:grid;place-items:center;font-size:13px;cursor:pointer}
+#ggrid .gc.free{background:color-mix(in srgb,var(--acc) 28%,transparent);color:var(--acc);font-weight:700}
+#ggrid .gc.sel{outline:2px solid var(--acc);outline-offset:-2px}
+.glegend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);align-items:center}
+.glegend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-inline-end:4px}
+#gcell,#gfree,#gshare{font-size:15px}
+#gshare li,#gfree li{margin:4px 0}
+.gerr{color:var(--bad);font-size:14px;min-height:20px}
+</style>
+<div class="gw">
+  <div class="gtop"><h2 id="gTitle">群組</h2><span id="gCodeWrap" hidden>代碼 <span class="gcode" id="gCode"></span> <button class="ghostbtn" id="gCopy">複製代碼</button></span><button class="ghostbtn" id="gLeave" hidden>離開群組</button><button class="ghostbtn" id="gClose">回到排課</button></div>
+  <p class="gerr" id="gErr" aria-live="polite"></p>
+  <div id="gJoin" class="gforms">
+    <form id="gNew"><h3>建立新群組</h3><label>群組名稱（選填）<input type="text" id="gNewTitle" maxlength="30" placeholder="例如：工管二甲好朋友"></label><label>你的暱稱<input type="text" id="gNewName" maxlength="20" required></label><button class="primary" type="submit">建立並加入</button></form>
+    <form id="gIn"><h3>加入朋友的群組</h3><label>群組代碼<input type="text" id="gInCode" maxlength="7" placeholder="ABC-123" autocapitalize="characters" required></label><label>你的暱稱<input type="text" id="gInName" maxlength="20" required></label><button class="primary" type="submit">加入</button></form>
+    <p class="note" style="grid-column:1/-1;margin:0">加入後，你目前的課表會放進群組，之後改課表也會自動同步。群組只存暱稱和課表，知道代碼的人都看得到，30 天沒人更新會自動刪除。</p>
+  </div>
+  <div id="gMain" hidden>
+    <p class="note" style="margin:0 0 6px">勾選要比對的人：</p><div id="gmem"></div>
+    <div class="glegend" style="margin-top:12px"><span><i style="background:color-mix(in srgb,var(--acc) 28%,transparent)"></i>大家都有空</span><span>格子裡的數字＝這時段有課的人數，點格子看是誰</span><button class="ghostbtn" id="gRefresh" style="min-height:36px">重新整理</button><span id="gWhen"></span></div>
+    <div class="scroll" style="border:1px solid var(--line);border-radius:12px;margin-top:8px"><div id="ggrid"></div></div>
+    <div id="gcell" class="note" style="margin-top:8px"></div>
+    <h3 style="margin:18px 0 6px">大家都有空的時段（白天 1–10 節）</h3><ul id="gfree"></ul>
+    <h3 style="margin:18px 0 6px">一起修的課</h3><ul id="gshare"></ul>
+  </div>
+</div>
+</div>
 <div id="ghost" hidden></div>
 
 <script>
@@ -269,7 +311,7 @@ let REV={},REVUP='';
 let DATA=null,C={},DEPTNAME={},S={profile:null,picked:[]},tab='req',deptF='',dimF='',OUT=null,outP=null;
 const DIMS={A:'人文素養',B:'當代文明',C:'美感與人生探索',D:'社會與歷史文化',E:'群己與制度發展',F:'自然與生命科學'};
 const KEY='ntust-planner-v2',H=window.claude?.hot;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof gQueue==='function')gQueue()}
 H?.snapshot(()=>S);
 
 /* ---------- 資料 ---------- */
@@ -622,6 +664,65 @@ $('#modal').addEventListener('click',async e=>{
     $('#mynNote').innerHTML=(ok?'已複製課名，':'')+'請到 <a href="https://myntust.com/" target="_blank" rel="noopener">myNTUST</a> 登入後貼上搜尋。'}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
+
+/* ---------- 群組（需要後端 /api/group） ---------- */
+let GD=null,gSel=null,gCellK=null,gTimer=0,gLast='';
+const gApi=(path,opt)=>fetch('/api/group'+path,{headers:{'Content-Type':'application/json'},...opt}).then(async r=>{let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||('連線失敗（'+r.status+'）'));return j});
+const gErr=t=>{$('#gErr').textContent=t||''};
+function gToken(){let t='';const a=crypto.getRandomValues(new Uint8Array(24));for(const x of a)t+='abcdefghijklmnopqrstuvwxyz0123456789'[x%36];return t}
+const myCourses=()=>S.picked.filter(id=>C[id]).map(id=>[id,C[id].name,C[id].sl.map(s=>s.k)]);
+function gPush(force){
+  const g=S.group;if(!g)return Promise.resolve();
+  const body=JSON.stringify({token:g.token,name:g.name,courses:myCourses()});
+  if(!force&&body===gLast)return Promise.resolve();
+  return gApi('/'+g.code,{method:'PUT',body}).then(d=>{gLast=body;GD=d;if(!$('#gv').hidden)gRender()}).catch(e=>gErr(e.message));
+}
+function gQueue(){if(!S.group)return;clearTimeout(gTimer);gTimer=setTimeout(()=>gPush(),1200)}
+function gOpen(){
+  $('#gv').hidden=false;gErr('');
+  const g=S.group;$('#gJoin').hidden=!!g;$('#gMain').hidden=!g;$('#gLeave').hidden=!g;$('#gCodeWrap').hidden=!g;
+  $('#gTitle').textContent=g?(g.title||'群組'):'群組';
+  if(!$('#gNewName').value)$('#gNewName').value=S.profile?.nick||'';if(!$('#gInName').value)$('#gInName').value=S.profile?.nick||'';
+  if(g){$('#gCode').textContent=g.code;gPush(true).then(()=>{if(!GD)gLoad()})}
+}
+function gLoad(){if(!S.group)return;gApi('/'+S.group.code).then(d=>{GD=d;gRender()}).catch(e=>gErr(e.message))}
+function gJoin(code,name,title){S.group={code,token:S.group?.token||gToken(),name,title:title||''};save();gLast='';gOpen()}
+function gRender(){
+  if(!GD)return;
+  $('#gTitle').textContent=GD.title||'群組';S.group.title=GD.title||'';
+  const mem=GD.members;if(!gSel)gSel=new Set(mem.map(m=>m.id));
+  mem.forEach(m=>{if(!gSel.has(m.id)&&!gSel.seen?.has(m.id))gSel.add(m.id)});gSel.seen=new Set(mem.map(m=>m.id));
+  const meId=S.group.token.slice(0,8);
+  $('#gmem').innerHTML=mem.length?mem.map(m=>`<label><input type="checkbox" data-m="${esc(m.id)}" ${gSel.has(m.id)?'checked':''}>${esc(m.name)}${m.id===meId?'（你）':''} <small>${m.courses.length} 門</small></label>`).join(''):'<span class="note">還沒有人加入</span>';
+  const act=mem.filter(m=>gSel.has(m.id)),busy={};
+  act.forEach(m=>m.courses.forEach(([id,name,ks])=>ks.forEach(k=>(busy[k]??=[]).push({who:m.name,name}))));
+  const nd=act.some(m=>m.courses.some(c=>c[2].some(k=>k[0]==='U')))?7:6;
+  const g=$('#ggrid');g.style.gridTemplateColumns=`52px repeat(${nd},minmax(70px,1fr))`;
+  let h='<div class="hd" style="grid-row:1;grid-column:1">節</div>'+ALLN.slice(0,nd).map((d,i)=>`<div class="hd" style="grid-row:1;grid-column:${i+2}">週${d}</div>`).join('');
+  PER.forEach((p,pi)=>{h+=`<div class="pl" style="grid-row:${pi+2}"><b>${p[0]}</b><small>${p[1]}</small></div>`+ALLD.slice(0,nd).map((d,di)=>{const k=d+pi,n=new Set((busy[k]||[]).map(x=>x.who)).size;return`<div class="gc${n?'':' free'}${k===gCellK?' sel':''}" data-k="${k}" style="grid-row:${pi+2};grid-column:${di+2}" title="${n?n+' 人有課':'大家都有空'}">${n||''}</div>`}).join('')});
+  g.innerHTML=h;
+  /* 空堂：週一到週五白天 1–10 節，連續時段合併 */
+  const fr=[];for(let di=0;di<5;di++){let s=-1;for(let pi=0;pi<=10;pi++){const f=pi<10&&!busy[ALLD[di]+pi];if(f&&s<0)s=pi;if(!f&&s>=0){fr.push(`週${ALLN[di]} 第 ${PER[s][0]}${pi-1>s?'–'+PER[pi-1][0]:''} 節（${PER[s][1]} 起）`);s=-1}}}
+  $('#gfree').innerHTML=act.length<2?'<li class="note">勾選兩個人以上才能比對</li>':fr.length?fr.map(t=>`<li>${esc(t)}</li>`).join(''):'<li class="note">白天沒有大家都空的時段</li>';
+  const sh={};act.forEach(m=>m.courses.forEach(([id,name])=>{if(id.startsWith('PE@'))return;(sh[id]??={name,who:[]}).who.push(m.name)}));
+  const list=Object.entries(sh).filter(([,v])=>v.who.length>1);
+  $('#gshare').innerHTML=list.length?list.map(([id,v])=>`<li><b>${esc(v.name)}</b> <span class="note">${esc(id)}${C[id]?' · '+esc(C[id].teacher)+' · '+esc(timeTxt(C[id])):''}</span>：${esc(v.who.join('、'))}</li>`).join(''):'<li class="note">目前沒有一起修的課</li>';
+  gCellShow();
+  $('#gWhen').textContent='更新於 '+new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
+  function gCellShow(){if(!gCellK){$('#gcell').textContent='';return}const k=gCellK,di=ALLD.indexOf(k[0]),pi=+k.slice(1),b=busy[k]||[];$('#gcell').innerHTML=`<b>週${ALLN[di]} 第 ${PER[pi][0]} 節</b>：`+(b.length?b.map(x=>esc(x.who)+'（'+esc(x.name)+'）').join('、'):'大家都有空')}
+}
+$('#btnGroup').addEventListener('click',gOpen);
+$('#gClose').addEventListener('click',()=>{$('#gv').hidden=true});
+$('#gNew').addEventListener('submit',e=>{e.preventDefault();gErr('');const name=$('#gNewName').value.trim(),title=$('#gNewTitle').value.trim();
+  gApi('',{method:'POST',body:JSON.stringify({title})}).then(d=>gJoin(d.code,name,d.title)).catch(err=>gErr(err.message))});
+$('#gIn').addEventListener('submit',e=>{e.preventDefault();gErr('');const code=$('#gInCode').value.trim().toUpperCase().replace(/^([A-Z2-9]{3})([A-Z2-9]{3})$/,'$1-$2'),name=$('#gInName').value.trim();
+  gApi('/'+code).then(d=>gJoin(code,name,d.title)).catch(err=>gErr(err.message))});
+$('#gCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(S.group.code);gErr('')}catch(e){}$('#gCopy').textContent='已複製';setTimeout(()=>$('#gCopy').textContent='複製代碼',1500)});
+$('#gLeave').addEventListener('click',()=>{const g=S.group;if(!g)return;gApi('/'+g.code+'?token='+g.token,{method:'DELETE'}).catch(()=>{}).finally(()=>{S.group=null;GD=null;gSel=null;save();gOpen()})});
+$('#gRefresh').addEventListener('click',gLoad);
+$('#gmem').addEventListener('change',e=>{const id=e.target.dataset.m;if(!id)return;e.target.checked?gSel.add(id):gSel.delete(id);gRender()});
+$('#ggrid').addEventListener('click',e=>{const c=e.target.closest('.gc');if(!c)return;gCellK=gCellK===c.dataset.k?null:c.dataset.k;gRender()});
+setInterval(()=>{if(!$('#gv').hidden&&S.group&&!document.hidden)gLoad()},60000);
 
 /* ---------- 啟動 ---------- */
 function start(d){
