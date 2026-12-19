@@ -82,6 +82,7 @@ select,input[type=text],input[type=search]{height:48px;border:1px solid var(--li
   </fieldset>
   <label>暱稱（選填）<input type="text" id="nick" maxlength="20" placeholder="例如：小明"></label>
   <button class="primary" type="submit" id="go" disabled>開始排課</button>
+  <p class="note" style="margin:0">已經在其他裝置排過課？<button type="button" class="linkbtn" id="setupLogin">用暱稱登入</button>，課表會自動帶過來。</p>
   <p class="note" style="margin:0">只用來預排必修，不需要也不會要求學校帳號密碼。非官方工具，選課請以學校系統為準。</p>
 </form>
 </section>
@@ -141,7 +142,7 @@ aside{overflow-y:auto}
   <h1>台科大排課助手</h1>
   <span class="chip" id="who"></span>
   <div class="stat"><span><b id="sCr">0</b>學分</span><span><b id="sN">0</b>門</span><span id="sBadWrap"><b id="sBad">0</b>衝堂</span></div>
-  <button class="ghostbtn" id="btnGroup">群組</button><button class="ghostbtn" id="btnReset">重新設定</button>
+  <button class="ghostbtn" id="btnAcct">登入</button><button class="ghostbtn" id="btnGroup">群組</button><button class="ghostbtn" id="btnReset">重新設定</button>
 </header>
 <div class="wrap">
 <aside>
@@ -294,6 +295,35 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   </div>
 </div>
 </div>
+<div id="av" hidden>
+<style>
+#av{position:fixed;inset:0;z-index:65;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px}
+#av .box{background:var(--bg);border-radius:16px;width:100%;max-width:420px;padding:24px;display:grid;gap:14px}
+#av h2{font-size:24px}
+#av input[type=password]{height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;color:var(--ink);width:100%}
+#av .row{display:flex;gap:10px;flex-wrap:wrap}
+#av .row button{flex:1}
+.linkbtn{border:0;background:none;color:var(--acc);padding:0;font:inherit;text-decoration:underline;cursor:pointer}
+</style>
+<div class="box" role="dialog" aria-modal="true" aria-labelledby="avTitle">
+  <h2 id="avTitle">登入</h2>
+  <div id="avOut">
+    <form id="avForm" style="display:grid;gap:12px">
+      <label>暱稱<input type="text" id="avName" maxlength="20" autocomplete="username" required></label>
+      <label>密碼<input type="password" id="avPw" maxlength="200" autocomplete="current-password" required></label>
+      <p class="gerr" id="avErr" aria-live="polite"></p>
+      <div class="row"><button class="primary" type="submit" data-act="login">登入</button><button class="ghostbtn" type="submit" data-act="register">用這組註冊</button></div>
+    </form>
+    <p class="note" style="margin:8px 0 0">登入後，課表和設定會在你的手機、電腦之間同步。密碼沒有格式限制，但請不要用跟其他重要網站一樣的密碼；忘記密碼沒辦法找回，只能重新註冊。</p>
+  </div>
+  <div id="avIn" hidden>
+    <p style="margin:0">已用 <b id="avWho"></b> 登入，課表會自動同步。</p>
+    <p class="note" id="avSync" style="margin:0"></p>
+    <div class="row"><button class="ghostbtn" id="avLogout">登出這台裝置</button></div>
+  </div>
+  <div class="row"><button class="ghostbtn" id="avClose">關閉</button></div>
+</div>
+</div>
 <div id="ghost" hidden></div>
 
 <script>
@@ -311,7 +341,8 @@ let REV={},REVUP='';
 let DATA=null,C={},DEPTNAME={},S={profile:null,picked:[]},tab='req',deptF='',dimF='',OUT=null,outP=null;
 const DIMS={A:'人文素養',B:'當代文明',C:'美感與人生探索',D:'社會與歷史文化',E:'群己與制度發展',F:'自然與生命科學'};
 const KEY='ntust-planner-v2',H=window.claude?.hot;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof gQueue==='function')gQueue()}
+function save(){if(!aApplying)S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof gQueue==='function')gQueue();if(typeof aQueue==='function')aQueue()}
+let aApplying=false;
 H?.snapshot(()=>S);
 
 /* ---------- 資料 ---------- */
@@ -724,6 +755,52 @@ $('#gmem').addEventListener('change',e=>{const id=e.target.dataset.m;if(!id)retu
 $('#ggrid').addEventListener('click',e=>{const c=e.target.closest('.gc');if(!c)return;gCellK=gCellK===c.dataset.k?null:c.dataset.k;gRender()});
 setInterval(()=>{if(!$('#gv').hidden&&S.group&&!document.hidden)gLoad()},60000);
 
+/* ---------- 帳號（暱稱＋密碼，跨裝置同步） ---------- */
+const AKEY='ntust-account';
+let ACC=null,aTimer=0,aLast='';
+try{ACC=JSON.parse(localStorage.getItem(AKEY)||'null')}catch(e){}
+const aSaveAcc=()=>{try{ACC?localStorage.setItem(AKEY,JSON.stringify(ACC)):localStorage.removeItem(AKEY)}catch(e){}};
+const aApi=(path,opt={})=>fetch('/api/account/'+path,{...opt,headers:{'Content-Type':'application/json',...(ACC?{Authorization:'Bearer '+ACC.token}:{})}}).then(async r=>{let j={};try{j=await r.json()}catch(e){}if(r.status===401&&path==='data'){ACC=null;aSaveAcc();aBtn()}if(!r.ok)throw new Error(j.error||('連線失敗（'+r.status+'）'));return j});
+const aData=()=>{const {profile,picked,eng,tf,showR,group,updated}=S;return{profile,picked,eng,tf,showR,group,updated}};
+function aBtn(){$('#btnAcct').textContent=ACC?ACC.name+'（已登入）':'登入'}
+function aQueue(){if(!ACC||aApplying)return;clearTimeout(aTimer);aTimer=setTimeout(aPush,1500)}
+function aPush(){if(!ACC)return;const body=JSON.stringify({data:aData()});if(body===aLast)return;
+  aApi('data',{method:'PUT',body}).then(()=>{aLast=body;$('#avSync').textContent='已同步 '+new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})}).catch(e=>{$('#avSync').textContent='同步失敗：'+e.message})}
+/* 把伺服器上的課表套用到這台裝置 */
+function aApply(d){
+  if(!d||!d.profile)return false;
+  aApplying=true;
+  S={...S,...d,picked:d.picked||[]};
+  if(DATA&&findEdu(S.profile.sys,S.profile.dept))myClass();
+  S.picked=S.picked.filter(id=>C[id]);
+  save();aApplying=false;
+  if(DATA){if(findEdu(S.profile.sys,S.profile.dept))enter();else showSetup()}
+  return true;
+}
+function aOpen(){$('#av').hidden=false;$('#avOut').hidden=!!ACC;$('#avIn').hidden=!ACC;$('#avTitle').textContent=ACC?'帳號':'登入';$('#avErr').textContent='';
+  if(ACC)$('#avWho').textContent=ACC.name;else{if(!$('#avName').value)$('#avName').value=S.profile?.nick||'';setTimeout(()=>$('#avName').focus(),50)}}
+$('#btnAcct').addEventListener('click',aOpen);
+$('#setupLogin').addEventListener('click',aOpen);
+$('#avClose').addEventListener('click',()=>{$('#av').hidden=true});
+$('#av').addEventListener('click',e=>{if(e.target.id==='av')$('#av').hidden=true});
+let aAct='login';
+$('#avForm').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)aAct=b.dataset.act});
+$('#avForm').addEventListener('submit',e=>{
+  e.preventDefault();const act=e.submitter?.dataset.act||aAct,name=$('#avName').value.trim(),password=$('#avPw').value;
+  $('#avErr').textContent='處理中…';
+  const req=act==='register'?aApi('register',{method:'POST',body:JSON.stringify({name,password,data:aData()})}):aApi('login',{method:'POST',body:JSON.stringify({name,password})});
+  req.then(r=>{
+    ACC={name:r.name,token:r.token};aSaveAcc();aBtn();$('#avPw').value='';
+    if(act==='register'){aLast=JSON.stringify({data:aData()});$('#avErr').textContent=''}
+    else if(!aApply(r.data))aPush();
+    if(S.profile&&!S.profile.nick){S.profile.nick=r.name;save()}
+    aOpen();$('#avSync').textContent=act==='register'?'註冊完成，之後在其他裝置用同一組暱稱和密碼登入就好':'已載入你的課表';
+  }).catch(err=>{$('#avErr').textContent=err.message});
+});
+$('#avLogout').addEventListener('click',()=>{aApi('logout',{method:'POST'}).catch(()=>{}).finally(()=>{ACC=null;aSaveAcc();aBtn();aOpen()})});
+/* 打開網站時：伺服器上的版本比較新就套用 */
+function aBoot(){aBtn();if(!ACC)return;aApi('data').then(r=>{if(r.data&&(r.data.updated||0)>(S.updated||0))aApply(r.data);else aPush()}).catch(()=>{})}
+
 /* ---------- 啟動 ---------- */
 function start(d){
   if(d&&d.profile)S=d;
@@ -737,6 +814,7 @@ function start(d){
     S.picked=(S.picked||[]).filter(id=>C[id]);
     setTimeout(loadOutline,800);
     if(S.profile&&findEdu(S.profile.sys,S.profile.dept))enter();else showSetup();
+    aBoot();
   }).catch(()=>{$('#loadNote').textContent='課程資料載入失敗，請重新整理。'});
 }
 H?.ready?H.ready(start):start(H?.data??{});

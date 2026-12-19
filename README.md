@@ -52,3 +52,6 @@ repo 的「Actions」分頁 → 左邊「更新課程資料」→「Run workflow
 1. 左邊「Storage & Databases」→「KV」→「Create」，名稱填 `ntust-groups`。
 2. 回到 Pages 專案 →「Settings」→「Bindings」（或「Functions」→「KV namespace bindings」）→「Add」→ 類型選 KV namespace，**Variable name 填 `GROUPS`**，選剛剛建立的 `ntust-groups`。Production 和 Preview 都要加。
 3. 到「Deployments」對最新的部署按「Retry deployment」，讓設定生效。
+
+## 帳號同步（`account` 分支）
+右上角「登入」可以用暱稱＋密碼註冊，之後在別的裝置登入就會帶入同一份課表和群組身分。後端是 `functions/api/account/`，跟群組共用同一個 KV（`GROUPS`），不用另外設定。密碼只存 PBKDF2 雜湊；忘記密碼無法找回。
