@@ -1,0 +1,46 @@
+# 台科大排課助手
+
+非官方的台科大排課工具：選科系、年級、班級後自動排入必修，拖曳排課、預覽、課程大綱與網路評價。
+
+- 網站放在 **Cloudflare Pages**（免費），內容就是 `public/` 資料夾。
+- 資料由 **GitHub Actions** 每天台灣時間 03:17 自動從台科大課程查詢系統更新，有變動才存回，Cloudflare 會自動重新部署。課程大綱每週日更新一次。
+
+## 資料夾
+
+| 路徑 | 內容 |
+|---|---|
+| `public/index.html` | 網頁本身 |
+| `public/data.json` | 課程、班級課表、體育分配（自動更新） |
+| `public/outline.json` | 課程大綱（自動更新） |
+| `public/reviews.json` | 網路評價（手動整理，要新增就改這個檔） |
+| `scripts/` | 抓資料、整理資料的程式 |
+| `.github/workflows/update.yml` | 每天自動更新的排程 |
+
+## 第一次設定
+
+### 1. 放到 GitHub
+1. 到 github.com 註冊／登入，右上角「+」→「New repository」。
+2. Repository name 填 `ntust-planner`，選 **Private** 或 Public 都可以，按「Create repository」。
+3. 在新的 repo 頁面點「uploading an existing file」，把這個資料夾**裡面**的 `public`、`scripts`、`README.md`、`.gitignore` 拖進去，按「Commit changes」。
+4. `.github` 是隱藏資料夾，拖曳時可能被略過。請點「Add file」→「Create new file」，檔名打 `.github/workflows/update.yml`，把同名檔案的內容整個貼上，按「Commit changes」。
+
+### 2. 讓 GitHub Actions 能存回資料
+repo 的「Settings」→「Actions」→「General」→ 最下面「Workflow permissions」選 **Read and write permissions** → Save。
+
+### 3. 接上 Cloudflare Pages
+1. 登入 Cloudflare → 左邊「Workers & Pages」→「Create」→ 選「Pages」分頁 →「Connect to Git」。
+2. 授權 GitHub，選 `ntust-planner`。
+3. 設定：
+   - Framework preset：**None**
+   - Build command：**留空**
+   - Build output directory：**public**
+4. 按「Save and Deploy」。完成後會拿到 `https://ntust-planner.pages.dev` 這類網址，傳給同學就能用。
+
+### 4. 手動跑一次更新（確認排程正常）
+repo 的「Actions」分頁 → 左邊「更新課程資料」→「Run workflow」。勾選「也更新課程大綱」會多花約 20 分鐘。跑完是綠色勾勾就代表正常。
+
+## 費用與注意事項
+- Cloudflare Pages 免費方案、GitHub Actions 每月免費額度都足夠，這個專案每月大約只用掉 200 分鐘。
+- 同學的課表只存在各自的瀏覽器，網站和 GitHub 都不存任何個人資料。
+- 如果 repo 很久沒有變動，GitHub 可能會暫停排程並寄信通知，點信裡的連結重新啟用就好。
+- 非官方工具，選課請以學校系統為準。

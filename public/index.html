@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台科大排課助手</title>
+<meta name="claude:search" content="非官方的台科大選課排課工具。選學制、科系、年級和班級後，該班必修會自動排進週課表，可另外設定輔系或雙主修，並從全校課程中拖曳選修進表格；滑鼠移到課程上有預覽，雙擊看詳細資訊。白底深青色的課表介面，類似選課模擬器或課表規劃器。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e7ecec);--mute:light-dark(#5b636a,#9aa6a8);--line:light-dark(#dfe3e6,#24302f);--soft:light-dark(#f2f5f5,#142022);--acc:light-dark(#0b5d63,#5fc3c9);--accInk:light-dark(#fff,#04201f);--bad:light-dark(#b42318,#ff8a80);--warn:light-dark(#8a5a00,#f5c26b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+h1,h2{font-family:"Noto Serif TC",serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+.note{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="setup">
+<style>
+#setup{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#setup .art{background:var(--acc);color:var(--accInk);padding:48px 40px;display:flex;flex-direction:column;gap:28px;justify-content:center}
+#setup .art h1{font-size:clamp(34px,5vw,52px);line-height:1.05}
+#setup .art p{margin:0;max-width:30em;opacity:.9}
+#setup .art svg{width:100%;max-width:440px;height:auto}
+#setup form{padding:40px;display:grid;gap:16px;align-content:center;width:100%;max-width:560px}
+#setup h2{font-size:28px}
+#setup fieldset{border:1px solid var(--line);border-radius:12px;padding:14px 16px 16px;display:grid;gap:14px;margin:0}
+#setup legend{padding:0 6px;font-weight:700;font-size:15px}
+label{display:grid;gap:6px;font-size:14px;color:var(--mute)}
+select,input[type=text],input[type=search]{height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;color:var(--ink);width:100%}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.primary{min-height:48px;border:0;border-radius:10px;background:var(--acc);color:var(--accInk);font-weight:700;padding:0 18px}
+.primary:disabled{opacity:.5;cursor:wait}
+.ghostbtn{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 14px}
+@media(max-width:760px){#setup{grid-template-columns:1fr;min-height:0}#setup .art{padding:28px 20px}#setup .art svg{max-width:320px}#setup form{padding:24px 20px 40px}}
+</style>
+<div class="art">
+  <h1>台科大排課助手</h1>
+  <p>選好科系、年級和班級，必修會先排進課表。其他課拖進表格就好，滑過看預覽，雙擊看詳細資訊。</p>
+  <svg viewBox="0 0 360 250" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-opacity=".25">
+      <rect x="1" y="1" width="358" height="248" rx="12"/>
+      <path d="M40 1v248M104 1v248M168 1v248M232 1v248M296 1v248M1 34h358M1 76h358M1 118h358M1 160h358M1 202h358"/>
+    </g>
+    <g fill="currentColor" font-size="13" font-family="Noto Sans TC,sans-serif">
+      <text x="62" y="23" fill-opacity=".8">一</text><text x="126" y="23" fill-opacity=".8">二</text><text x="190" y="23" fill-opacity=".8">三</text><text x="254" y="23" fill-opacity=".8">四</text><text x="318" y="23" fill-opacity=".8">五</text>
+      <rect x="44" y="80" width="56" height="76" rx="7" fill-opacity=".95"/><text x="50" y="100" fill="#0b5d63" font-weight="700">作業</text><text x="50" y="117" fill="#0b5d63" font-weight="700">研究</text>
+      <rect x="108" y="80" width="56" height="76" rx="7" fill-opacity=".7"/><text x="114" y="100" fill="#0b5d63" font-weight="700">統計</text>
+      <rect x="172" y="122" width="56" height="76" rx="7" fill-opacity=".55"/><text x="178" y="142" fill="#0b5d63" font-weight="700">人因</text>
+      <rect x="236" y="38" width="56" height="34" rx="7" fill-opacity=".8"/><text x="242" y="59" fill="#0b5d63" font-weight="700">生管</text>
+      <rect x="300" y="164" width="56" height="76" rx="7" fill-opacity="0" stroke="currentColor" stroke-dasharray="4 4"/>
+      <rect x="268" y="150" width="70" height="40" rx="8" transform="rotate(-6 300 170)" fill-opacity=".98"/><text x="276" y="175" fill="#0b5d63" font-weight="700" transform="rotate(-6 300 170)">工程經濟</text>
+    </g>
+  </svg>
+</div>
+<form id="setupForm">
+  <h2>先設定你的身分</h2>
+  <p class="note" style="margin:0" id="loadNote">正在載入課程資料…</p>
+  <fieldset><legend>主修</legend>
+    <div class="row2">
+      <label>學制<select id="sys"><option>四技</option><option>二技</option></select></label>
+      <label>年級<select id="grade"></select></label>
+    </div>
+    <label>科系<select id="dept"></select></label>
+    <label>班級<select id="cls"></select></label>
+  </fieldset>
+  <fieldset><legend>輔系／雙主修（選填）</legend>
+    <div class="row2">
+      <label>類型<select id="mtype"><option value="">沒有</option><option>輔系</option><option>雙主修</option></select></label>
+      <label>科系<select id="mdept" disabled></select></label>
+    </div>
+  </fieldset>
+  <label>暱稱（選填）<input type="text" id="nick" maxlength="20" placeholder="例如：小明"></label>
+  <button class="primary" type="submit" id="go" disabled>開始排課</button>
+  <p class="note" style="margin:0">只用來預排必修，不需要也不會要求學校帳號密碼。非官方工具，選課請以學校系統為準。</p>
+</form>
+</section>
+
+<main id="app" hidden>
+<style>
+#app header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 20px;border-bottom:1px solid var(--line)}
+#app header h1{font-size:22px;margin-inline-end:auto}
+.chip{font-size:14px;color:var(--mute)}
+.stat{display:flex;gap:16px;font-size:14px}
+.stat b{font-size:22px;color:var(--acc);margin-inline-end:2px}
+.stat .bad b{color:var(--bad)}
+.wrap{display:grid;grid-template-columns:350px minmax(0,1fr);max-width:1440px;margin:0 auto}
+aside{border-inline-end:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px;height:calc(100vh - 70px);position:sticky;top:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{min-height:36px;border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:0 12px;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+#deptFilter,#dimFilter,#engFilter{height:42px}
+.tfrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#tfBtn{min-height:38px;font-size:14px}
+#tfBtn[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:700}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+#tfPanel{border:1px solid var(--line);border-radius:10px;padding:10px}
+#tfGrid{display:grid;grid-template-columns:26px repeat(7,minmax(0,1fr));gap:2px;touch-action:none;user-select:none;-webkit-user-select:none}
+#tfGrid span{font-size:11px;color:var(--mute);display:grid;place-items:center}
+#tfGrid button{height:22px;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:0;font-size:10px;color:var(--mute)}
+#tfGrid button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+#tfGrid button.busy{background:repeating-linear-gradient(45deg,var(--soft) 0 3px,var(--bg) 3px 6px)}
+.tfact{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tfact button{min-height:34px;font-size:13px;padding:0 10px}
+.tag.x{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+aside>*{flex-shrink:0}
+aside{overflow-y:auto}
+#list{flex:1 1 auto;min-height:180px;overflow-y:auto;display:grid;gap:8px;align-content:start;padding-bottom:20px}
+#list h4{margin:8px 2px 0;font-size:13px;color:var(--mute);font-weight:500}
+.card{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:10px 8px 10px 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.card:hover{border-color:var(--acc)}
+.card.on{background:var(--soft)}
+.card.on .cm b::after{content:" · 已排";font-weight:400;font-size:12px;color:var(--acc)}
+.grip{width:18px;height:28px;touch-action:none;background:radial-gradient(circle,var(--mute) 1.3px,transparent 1.6px) 0 0/6px 6px;opacity:.6;border-radius:4px}
+.cm b{display:block;font-weight:700;font-size:15px}
+.cm small{display:block;color:var(--mute);font-size:13px}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:5px;margin-inline-end:4px;background:var(--soft);color:var(--mute);vertical-align:1px}
+.tag.r{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
+.tag.m{background:color-mix(in srgb,#7a3e8e 15%,transparent);color:light-dark(#7a3e8e,#d7a6e6)}
+.add{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--bg);font-size:18px;line-height:1}
+.card.on .add{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.info{display:none;font-size:13px;border:0;background:none;color:var(--acc);padding:0 4px;min-height:36px}
+@media(hover:none){.info{display:inline}}
+.g{font-weight:700;font-size:12px;padding:2px 7px;border-radius:99px;white-space:nowrap;background:var(--soft);color:var(--mute)}
+.g.hi{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+.g.lo{background:color-mix(in srgb,#c2410c 15%,transparent);color:light-dark(#9a3412,#fdba74)}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}aside{height:auto;position:static;border-inline-end:0;border-bottom:1px solid var(--line)}#list{max-height:340px}}
+</style>
+<header>
+  <h1>台科大排課助手</h1>
+  <span class="chip" id="who"></span>
+  <div class="stat"><span><b id="sCr">0</b>學分</span><span><b id="sN">0</b>門</span><span id="sBadWrap"><b id="sBad">0</b>衝堂</span></div>
+  <button class="ghostbtn" id="btnReset">重新設定</button>
+</header>
+<div class="wrap">
+<aside>
+  <input type="search" id="q" placeholder="搜尋課名、老師、課號">
+  <div class="tabs" id="tabs"></div>
+  <select id="deptFilter" aria-label="開課系所" hidden></select>
+  <select id="engFilter" aria-label="英文模組" hidden><option value="">英文模組：全部</option><option value="1">基礎模組（初階）以上</option><option value="2">中階模組以上</option><option value="3">進階模組</option></select>
+  <select id="dimFilter" aria-label="通識向度" hidden><option value="">全部向度</option><option value="A">A 人文素養</option><option value="B">B 當代文明</option><option value="C">C 美感與人生探索</option><option value="D">D 社會與歷史文化</option><option value="E">E 群己與制度發展</option><option value="F">F 自然與生命科學</option></select>
+  <div class="tfrow"><button class="ghostbtn" id="tfBtn" aria-pressed="false" aria-expanded="false" aria-controls="tfPanel">時間篩選</button><label class="chk" id="rNote"><input type="checkbox" id="showR"><span id="rLabel">也顯示有科系、年級限制的課</span></label></div>
+  <div id="tfPanel" hidden>
+    <p class="note" style="margin:0 0 6px">點格子選時段，只列出「全部上課時間都落在選取時段內」的課。可拖過多格。</p>
+    <div id="tfGrid"></div>
+    <div class="tfact"><button class="ghostbtn" data-tf="free">選所有空堂</button><button class="ghostbtn" data-tf="day">只選白天 1–10</button><button class="ghostbtn" data-tf="clear">清除</button></div>
+  </div>
+  <div id="list"></div>
+  <p class="note" style="margin:0" id="dataNote"></p>
+</aside>
+
+<section class="board">
+<style>
+.board{padding:16px 20px 40px;display:grid;gap:12px;align-content:start}
+#msg{min-height:24px;font-size:14px;color:var(--mute)}
+#msg.bad{color:var(--bad)}
+#todo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+#todo button{min-height:34px;border:1px dashed var(--warn);color:var(--warn);background:none;border-radius:99px;padding:0 12px;font-size:13px}
+.hint{font-size:13px;color:var(--mute);margin:0}
+#gridWrap{border:1px solid var(--line);border-radius:12px;transition:box-shadow .15s}
+#gridWrap.over{box-shadow:0 0 0 3px var(--acc)}
+#grid{display:grid;grid-template-rows:38px repeat(14,50px);min-width:600px}
+.hd{display:grid;place-items:center;font-weight:700;font-size:14px;border-bottom:1px solid var(--line);background:var(--soft)}
+.pl{grid-column:1;display:grid;align-content:center;justify-items:center;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;left:0;z-index:2;line-height:1.2}
+.pl b{font-size:14px}.pl small{font-size:11px;color:var(--mute)}
+.cell{border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line)}
+.cell.tgt{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+.cell.tgtbad{background:color-mix(in srgb,var(--bad) 25%,transparent)}
+.blk{--c:#0b5d63;margin:3px;border-radius:8px;padding:5px 7px;background:color-mix(in srgb,var(--c) 15%,var(--bg));border-inline-start:4px solid var(--c);font-size:13px;line-height:1.3;overflow:hidden;z-index:1;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.blk b{display:block;font-size:13px}
+.blk small{color:var(--mute);font-size:12px}
+.blk.bad{outline:2px dashed var(--bad);outline-offset:-2px}
+.blk.lift{opacity:.3}
+.c1{--c:#2f5fb3}.c2{--c:#7a3e8e}.c3{--c:#b4532a}.c4{--c:#5f7a1e}.c5{--c:#3d4f63}.c6{--c:#b03a5b}.c7{--c:#9a6b00}
+#notime{display:flex;flex-wrap:wrap;gap:8px}
+#notime .blk{margin:0;min-width:160px}
+body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
+#ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:50;padding:8px 12px;border-radius:9px;background:var(--acc);color:var(--accInk);font-weight:700;font-size:14px;box-shadow:0 8px 24px rgb(0 0 0/.25)}
+</style>
+  <div id="msg" aria-live="polite"></div>
+  <div id="todo"></div>
+  <div class="scroll" id="gridWrap"><div id="grid"></div></div>
+  <div id="notimeWrap" hidden><p class="hint" style="margin-bottom:6px">沒有固定上課時間的課</p><div id="notime"></div></div>
+  <p class="hint">拖曳左側課程到課表加入，把課表上的課拖出表格即可移除。滑鼠移到課程上會出現預覽，雙擊看詳細資訊。手機請按住課程左邊的點點拖曳，或按「＋」。</p>
+</section>
+</div>
+</main>
+
+<div id="tip" role="tooltip" hidden>
+<style>
+#tip{position:fixed;z-index:40;width:280px;padding:12px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);box-shadow:0 10px 30px rgb(0 0 0/.18);pointer-events:none;font-size:13px}
+#tip h3{font-size:16px;margin-bottom:4px}
+#tip .m{color:var(--mute)}
+#tip .gp{display:flex;align-items:end;gap:10px;margin-top:10px}
+#tip .gp b{font-size:28px;line-height:1;color:var(--acc)}
+.hist{display:flex;align-items:end;gap:2px;height:40px;flex:1}
+.hist i{flex:1;background:var(--acc);border-radius:2px 2px 0 0;opacity:.75}
+</style>
+</div>
+
+<div id="modal" hidden>
+<style>
+#modal{position:fixed;inset:0;z-index:60;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px}
+.dlg{background:var(--bg);border-radius:16px;width:100%;max-width:660px;max-height:90vh;overflow-y:auto;padding:24px}
+.dlg header{display:flex;gap:12px;align-items:start;margin-bottom:16px}
+.dlg header div{flex:1}
+.dlg h2{font-size:30px;margin:4px 0}
+.x{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:20px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:8px}
+.facts div{background:var(--soft);border-radius:10px;padding:10px 12px}
+.facts small{display:block;color:var(--mute);font-size:12px}
+.dlg h3{font-size:17px;margin:20px 0 10px}
+.trend{display:grid;gap:8px}
+.trend div{display:grid;grid-template-columns:56px minmax(0,1fr) 44px 52px;gap:10px;align-items:center;font-size:14px}
+.trend .bar{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}
+.trend .bar i{display:block;height:100%;background:var(--acc)}
+.dist{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;align-items:end;height:140px}
+.dist div{display:flex;flex-direction:column;justify-content:end;align-items:center;height:100%;font-size:11px;color:var(--mute);gap:3px}
+.dist i{width:100%;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px}
+.empty{background:var(--soft);border-radius:10px;padding:14px;font-size:14px;color:var(--mute)}
+.dlg p{margin:0}
+.notes{display:flex;flex-wrap:wrap;gap:6px}
+.notes span{font-size:13px;background:var(--soft);border-radius:6px;padding:3px 8px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.links a,.links button{min-height:40px;display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;padding:0 12px;color:var(--acc);text-decoration:none;background:var(--bg);font-size:14px}
+.olh{font-size:14px;margin:14px 0 4px;color:var(--mute);font-weight:500}
+.olp{white-space:pre-line;font-size:15px}
+.grade{display:grid;gap:6px}
+.grade div{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 46px;gap:10px;align-items:center;font-size:14px}
+.grade .bar{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.grade .bar i{display:block;height:100%;background:var(--acc)}
+.dlg details{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.dlg summary{cursor:pointer;font-weight:500}
+.revs{display:grid;gap:10px}
+.rev{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.revh{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-bottom:4px;font-size:14px}
+.revh a{color:var(--acc)}
+.rev p{font-size:15px}
+#tip .rt{color:var(--acc)}
+.dlg footer{margin-top:24px;display:flex;gap:10px;justify-content:end}
+</style>
+<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mTitle" id="dlg"></div>
+</div>
+<div id="ghost" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ALLD=['M','T','W','R','F','S','U'],ALLN=['一','二','三','四','五','六','日'];
+const PER=[['1','08:10'],['2','09:10'],['3','10:20'],['4','11:20'],['5','12:20'],['6','13:20'],['7','14:20'],['8','15:30'],['9','16:30'],['10','17:30'],['A','18:25'],['B','19:20'],['C','20:15'],['D','21:10']];
+const BK=['A+','A','A-','B+','B','B-','C+','C','C-','D↓'];
+const REQ={R:'必修',E:'選修'};
+const SEMTXT=s=>`${s.slice(0,3)}-${s.slice(3)}`;
+/* 網路評價：reviews.json，key 為「課名|老師」 */
+let REV={},REVUP='';
+
+let DATA=null,C={},DEPTNAME={},S={profile:null,picked:[]},tab='req',deptF='',dimF='',OUT=null,outP=null;
+const DIMS={A:'人文素養',B:'當代文明',C:'美感與人生探索',D:'社會與歷史文化',E:'群己與制度發展',F:'自然與生命科學'};
+const KEY='ntust-planner-v2',H=window.claude?.hot;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+H?.snapshot(()=>S);
+
+/* ---------- 資料 ---------- */
+function prep(d){
+  DATA=d;C={};
+  Object.assign(DEPTNAME,d.names||{});
+  d.depts.forEach(x=>DEPTNAME[x.code]=DEPTNAME[x.code]||x.name);
+  /* 學校系所清單裡沒有的開課單位，依課程內容標示 */
+  Object.entries({CC:'共同必修（國文、英文）',PE:'體育課程',GE:'通識課程',TC:'共同教育課程（社會實踐、全民國防等）',FE:'語言中心外語課程',CM:'華語課程',ZA:'AI 聯盟課程'}).forEach(([k,v])=>DEPTNAME[k]=DEPTNAME[k]||v);
+  d.C.forEach(r=>{
+    const [id,name,teacher,cr,req,node,room,cap,chosen,dim,ay,notes]=r;
+    const sl=node.map(n=>{const di=ALLD.indexOf(n[0]),pi=PER.findIndex(p=>p[0]===n.slice(1));return{di,pi,k:n[0]+pi}}).filter(s=>s.di>=0&&s.pi>=0);
+    let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;
+    C[id]={id,name,teacher,cr,req,sl,room,cap,chosen,dim,ay,notes:notes?notes.split('／').map(s=>s.trim()).filter(Boolean):[],col:h%8,dept:id.slice(0,2)};
+  });
+  $('#dataNote').textContent=`課程資料：台科大課程查詢系統 ${SEMTXT(d.sem)}，更新於 ${d.fetched}。網路評價 ${Object.keys(REV).length} 門，整理於 ${REVUP}。`;
+}
+const revOf=c=>REV[c.name+'|'+c.teacher]||[];
+/* 課程大綱：另外的 outline.json，載入後才顯示 */
+function loadOutline(){return outP??=fetch('outline.json').then(r=>r.json()).then(d=>{OUT=d;return d}).catch(()=>null)}
+const olOf=c=>OUT?.O[c.id];
+/* 英文模組：1 基礎（初階）2 中階 3 進階；不是英文模組課程的回傳 0 */
+function engLevel(c){
+  if(c.dept==='CC'){if(/英文字彙與閱讀|英語口語訓練/.test(c.name))return 1;if(/整合式學術英語/.test(c.name))return 2;if(/全球英語溝通/.test(c.name))return 3}
+  if(c.notes.includes('基礎模組課程'))return 1;if(c.notes.includes('中階模組課程'))return 2;if(c.notes.includes('進階模組課程'))return 3;return 0;
+}
+const ENGN=['','基礎模組','中階模組','進階模組'];
+const engOk=c=>{const l=engLevel(c);if(l&&c.dept==='CC'&&S.profile?.sys==='四技'&&+S.profile.grade>=2)return false;return!l||!S.eng||l>=+S.eng};
+const isLang=c=>c.dept==='FE'||(c.dept==='CC'&&/英/.test(c.name))||(c.dept==='FL'&&c.notes.includes('語言類選修'));
+/* 有科系、年級等身分限制（不含人數上限）的課；備註寫明加退選開放外系、全校或可加簽的，不算 */
+function restricted(c){
+  const p=S.profile,ns=c.notes;
+  if(ns.some(n=>/加簽|開放全校|開放外系選修|加退選.*開放(全校|外系|大學部|大[二三四])/.test(n)&&!/本系|本院/.test(n)))return false;
+  return ns.some(n=>{
+    if(/不開放(電腦選課)/.test(n)&&!/限/.test(n))return false;
+    if(/非母語/.test(n))return false;
+    const g=n.match(/限大([一二三四])以上/);if(g)return +p.grade<'一二三四'.indexOf(g[1])+1;
+    if(/限本系/.test(n))return c.dept!==p.dept;
+    if(DEPTNAME[p.dept]&&n.includes(DEPTNAME[p.dept]))return false;
+    return /遴選|不開放外系|不開放其他|限(?!\d+人)/.test(n.replace(/限\d+人/g,''));
+  });
+}
+const deptsOf=sys=>DATA.depts.filter(x=>x.sys===sys);
+const findEdu=(sys,code)=>DATA.depts.find(x=>x.sys===sys&&x.code===code);
+function classesOf(edu,grade){const set=new Set();(DATA.K[edu+grade]||[]).forEach(r=>[...r[3]].forEach(ch=>set.add(ch)));return[...set].sort((a,b)=>'甲乙丙丁'.indexOf(a)-'甲乙丙丁'.indexOf(b))}
+const inClass=(r,cls)=>!cls||!r[3]||r[3].includes(cls);
+
+/* 本班課程：必修分成「可自動排入」與「要自己挑一班」，另外是沒有課號的提醒 */
+function myClass(){
+  const p=S.profile,rows=(DATA.K[p.edu+p.grade]||[]).filter(r=>inClass(r,p.cls));
+  const req={},ele=[],remind=[];
+  rows.forEach(r=>{
+    if(!r[0]){remind.push({name:r[1],cr:r[4]});return}
+    if(!C[r[0]])return;
+    if(r[2]==='R')(req[r[1]]??=[]).push(r[0]);else ele.push(r[0]);
+  });
+  Object.keys(req).forEach(k=>{req[k]=[...new Set(req[k])].filter(id=>engOk(C[id]));if(!req[k].length)delete req[k]});
+  /* 體育：依上學期各系級的體育分配，找出可上的班；下學期直接沿用上學期時段 */
+  const pe=peAllowed();
+  if(pe.length){
+    const i=remind.findIndex(r=>/體育/.test(r.name));if(i>=0)remind.splice(i,1);
+    const sig=c=>c.sl.map(s=>s.k).sort().join(),same=pe.every(id=>sig(C[id])===sig(C[pe[0]]));
+    if(DATA.sem.endsWith('2')&&same){
+      const id='PE@'+p.edu+p.grade;
+      if(!C[id])C[id]={...C[pe[0]],id,name:'體育（沿用上學期項目）',teacher:'',room:'',chosen:0,cap:0,col:5,pseudo:true,
+        notes:['體育為全學年課程，下學期系統會直接帶入上學期選的項目','這個時段可上的項目：'+[...new Set(pe.map(x=>C[x].name.replace(/^體育\(|\)\(下\)$/g,'')))].join('、')]};
+      req['體育']=[id];
+    }else req['體育']=pe;
+  }
+  return{req,ele:[...new Set(ele)],remind};
+}
+function peAllowed(){const p=S.profile;return(DATA.pe?.[p.edu+p.grade]||[]).filter(id=>C[id])}
+function minorReq(){
+  const p=S.profile;if(!p.mdept)return[];
+  const d=findEdu('四技',p.mdept);if(!d)return[];
+  const ids=new Set();
+  d.grades.forEach(g=>(DATA.K[d.edu+g]||[]).forEach(r=>{if(r[0]&&r[2]==='R'&&C[r[0]])ids.add(r[0])}));
+  return[...ids];
+}
+
+/* ---------- 時間與衝堂 ---------- */
+function runs(c){const by={};c.sl.forEach(s=>(by[s.di]??=[]).push(s.pi));const out=[];Object.keys(by).forEach(di=>{const ps=[...new Set(by[di])].sort((a,b)=>a-b);let s=ps[0],p=s;for(let i=1;i<=ps.length;i++){if(ps[i]===p+1){p=ps[i];continue}out.push({di:+di,s,len:p-s+1});s=p=ps[i]}});return out.sort((a,b)=>a.di-b.di||a.s-b.s)}
+const timeTxt=c=>c.sl.length?runs(c).map(r=>ALLN[r.di]+PER[r.s][0]+(r.len>1?'-'+PER[r.s+r.len-1][0]:'')).join('、'):'時間未定';
+function occ(){const m={};S.picked.forEach(id=>C[id]?.sl.forEach(s=>(m[s.k]??=[]).push(id)));return m}
+function conflicts(){const m=occ(),bad=new Set(),pairs=[];Object.entries(m).forEach(([k,ids])=>{if(ids.length>1){ids.forEach(i=>bad.add(i));pairs.push([k,ids])}});return{bad,pairs}}
+
+function say(t,bad){const m=$('#msg');m.textContent=t;m.classList.toggle('bad',!!bad)}
+function toggle(id,force){
+  const on=S.picked.includes(id),want=force??!on,c=C[id];
+  if(want&&!on){
+    const same=S.picked.filter(x=>C[x].name===c.name&&x!==id);
+    S.picked=S.picked.filter(x=>!same.includes(x));S.picked.push(id);
+    const hit=c.sl.some(s=>(occ()[s.k]||[]).length>1);
+    say((same.length?`已換成「${c.name}」${c.teacher}老師的班`:`已加入「${c.name}」`)+(hit?'，但和其他課衝堂':''),hit);
+  }else if(!want&&on){S.picked=S.picked.filter(x=>x!==id);say(`已移除「${c.name}」`)}
+  save();render();
+}
+
+/* ---------- 側欄 ---------- */
+function card(id,extra=''){
+  const c=C[id],on=S.picked.includes(id),rv=revOf(c);
+  return`<div class="card${on?' on':''}" data-id="${esc(id)}" tabindex="0"><span class="grip" aria-hidden="true"></span><div class="cm"><b>${esc(c.name)}</b><small>${extra}<span class="tag${c.req==='R'?' r':''}">${REQ[c.req]}</span>${esc(c.teacher||'教師未定')} · ${c.cr} 學分</small><small>${esc(timeTxt(c))}${c.dim?' · 通識 '+esc(c.dim)+' '+esc(DIMS[c.dim]||''):''}</small></div>${rv.length?`<span class="g hi" title="有網路評價">評價 ${rv.length}</span>`:'<span></span>'}<span><button class="info" data-info="${esc(id)}">詳情</button><button class="add" data-add="${esc(id)}" aria-label="${on?'從課表移除':'加入課表'}">${on?'✓':'+'}</button></span></div>`;
+}
+function renderSide(){
+  const p=S.profile,q=$('#q').value.trim().toLowerCase(),mc=myClass();
+  const tabs=[['req','我的必修'],['ele','本班選修'],...(p.mdept?[['minor',p.mtype]]:[]),['ge','通識'],['lang','外語'],['pe','體育'],['all','全校'],['on','已排']];
+  if(!tabs.some(t=>t[0]===tab))tab='req';
+  $('#tabs').innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${esc(t)}</button>`).join('');
+  $('#deptFilter').hidden=tab!=='all';
+  $('#dimFilter').hidden=tab!=='ge';
+  $('#engFilter').hidden=tab!=='lang';$('#engFilter').value=S.eng||'';
+  const tf=new Set(S.tf||[]),mine=new Set([...Object.values(mc.req).flat(),...mc.ele]);
+  const timeOk=c=>!tf.size||(c.sl.length>0&&c.sl.every(s=>tf.has(s.k)));
+  const match=id=>{const c=C[id];return(!q||(c.name+c.teacher+c.id).toLowerCase().includes(q))&&timeOk(c)};
+  const open=['ge','lang','pe','all'].includes(tab);
+  let hidden=0;
+  const allowed=id=>{if(!open||S.showR||mine.has(id)||!restricted(C[id]))return true;hidden++;return false};
+  $('#tfBtn').textContent=tf.size?`時間篩選（${tf.size} 格）`:'時間篩選';
+  $('#tfBtn').setAttribute('aria-pressed',tf.size>0);
+  let h='';
+  if(tab==='req'){
+    const groups=Object.entries(mc.req);
+    const one=groups.filter(g=>g[1].length===1).flatMap(g=>g[1]).filter(match);
+    const multi=groups.filter(g=>g[1].length>1);
+    if(one.length)h+='<h4>本班必修</h4>'+one.map(id=>card(id)).join('');
+    multi.forEach(([name,ids])=>{const f=ids.filter(match);if(f.length)h+=`<h4>${esc(name)}：有 ${ids.length} 個班，選一個</h4>`+f.map(id=>card(id)).join('')});
+  }else{
+    const all=Object.values(C);
+    let ids=tab==='ele'?mc.ele:tab==='minor'?minorReq():tab==='ge'?all.filter(c=>c.dim&&(!dimF||c.dim===dimF)).map(c=>c.id):tab==='lang'?all.filter(c=>isLang(c)&&engOk(c)).map(c=>c.id):tab==='pe'?(()=>{const a=new Set(peAllowed());return[...a,...all.filter(c=>c.dept==='PE'&&!a.has(c.id)).map(c=>c.id)]})():tab==='on'?[...S.picked]:all.filter(c=>c.dept!=='PE'&&!isLang(c)&&(!deptF||c.dept===deptF)).map(c=>c.id);
+    ids=ids.filter(match).filter(allowed);
+    const tot=ids.length;ids=ids.slice(0,200);
+    h=ids.map(id=>card(id,(tab==='minor'?`<span class="tag m">${esc(p.mtype)}</span>`:'')+(open&&S.showR&&restricted(C[id])&&!mine.has(id)?'<span class="tag x">有限制</span>':'')+(tab==='pe'&&peAllowed().includes(id)?'<span class="tag r">你的系級</span>':'')+(tab==='lang'&&engLevel(C[id])?`<span class="tag">${ENGN[engLevel(C[id])]}</span>`:''))).join('')+(tot>200?`<p class="note">只列出前 200 門，共 ${tot} 門，請用搜尋或系所縮小範圍。</p>`:'');
+    if(tab==='minor')h=`<p class="note" style="margin:0">${esc(DEPTNAME[p.mdept])} 四技各年級的必修，給你參考。實際要修哪些請看該系的${esc(p.mtype)}規定。</p>`+h;
+  }
+  $('#list').innerHTML=h||'<p class="note">沒有符合的課程。</p>';
+  $('#rNote').hidden=!open;
+  $('#rLabel').textContent=S.showR?'顯示有科系、年級限制的課':`也顯示有科系、年級限制的課${hidden?`（已隱藏 ${hidden} 門）`:''}`;
+  $('#showR').checked=!!S.showR;
+}
+
+/* ---------- 課表 ---------- */
+function shownDays(){return S.picked.some(id=>C[id].sl.some(s=>s.di===6))?7:6}
+function renderGrid(){
+  const {bad}=conflicts(),nd=shownDays(),g=$('#grid');
+  g.style.gridTemplateColumns=`62px repeat(${nd},minmax(84px,1fr))`;
+  let h='<div class="hd" style="grid-row:1;grid-column:1">節</div>'+ALLN.slice(0,nd).map((d,i)=>`<div class="hd" style="grid-row:1;grid-column:${i+2}">週${d}</div>`).join('');
+  PER.forEach((p,pi)=>{h+=`<div class="pl" style="grid-row:${pi+2}"><b>${p[0]}</b><small>${p[1]}</small></div>`+ALLD.slice(0,nd).map((d,di)=>`<div class="cell" data-k="${d}${pi}" style="grid-row:${pi+2};grid-column:${di+2}"></div>`).join('')});
+  const seen={};let nt='';
+  S.picked.forEach(id=>{const c=C[id];
+    if(!c.sl.length){nt+=`<div class="blk c${c.col}" data-id="${esc(id)}"><b>${esc(c.name)}</b><small>${c.cr} 學分</small></div>`;return}
+    runs(c).forEach(r=>{const key=r.di+'-'+r.s,k=seen[key]=(seen[key]??-1)+1;h+=`<div class="blk c${c.col}${bad.has(id)?' bad':''}" data-id="${esc(id)}" style="grid-column:${r.di+2};grid-row:${r.s+2}/span ${r.len};${k?'margin-inline-start:'+(3+k*16)+'px':''}"><b>${esc(c.name)}</b><small>${esc(c.room||c.teacher)}</small></div>`})});
+  g.innerHTML=h;$('#notime').innerHTML=nt;$('#notimeWrap').hidden=!nt;
+}
+function renderStats(){
+  const {pairs}=conflicts(),p=S.profile,mc=myClass();
+  $('#sCr').textContent=S.picked.reduce((a,id)=>a+C[id].cr,0);
+  $('#sN').textContent=S.picked.length;
+  $('#sBad').textContent=pairs.length;
+  $('#sBadWrap').classList.toggle('bad',pairs.length>0);
+  if(pairs.length){const [k,ids]=pairs[0];say(`衝堂：${ids.map(i=>'「'+C[i].name+'」').join('與')}（週${ALLN[ALLD.indexOf(k[0])]}第${PER[+k.slice(1)][0]}節）${pairs.length>1?'等 '+pairs.length+' 個時段':''}`,true)}
+  const lv=new Set(Object.values(mc.req).flat().map(id=>engLevel(C[id])).filter(Boolean)),askEng=!S.eng&&lv.size>1;
+  const todo=(askEng?['<button data-eng="1">英文必修：先在外語分頁選你的英文模組</button>']:[]).concat(Object.entries(mc.req).filter(([n,ids])=>ids.length>1&&!ids.some(id=>S.picked.includes(id))&&!(askEng&&engLevel(C[ids[0]]))).map(([n,ids])=>`<button data-find="${esc(n)}">${esc(n)}：選一班</button>`)).concat(mc.remind.map(r=>`<button data-find="${esc(r.name.replace(/（.*/,''))}">${esc(r.name)}${r.cr?' '+r.cr+' 學分':''}</button>`));
+  $('#todo').innerHTML=todo.length?'<span class="note">還沒排：</span>'+todo.join(''):'';
+  $('#who').textContent=`${p.nick?p.nick+' · ':''}${SEMTXT(DATA.sem)} · ${p.sys} ${DEPTNAME[p.dept]} ${p.grade} 年級${p.cls?p.cls+'班':''}${p.mdept?' · '+p.mtype+' '+DEPTNAME[p.mdept]:''}`;
+}
+function render(){renderSide();renderGrid();renderStats();if(!$('#tfPanel').hidden)renderTf()}
+
+/* ---------- 設定頁 ---------- */
+function fillSetup(){
+  const sys=$('#sys').value,ds=deptsOf(sys),cur=$('#dept').value;
+  $('#dept').innerHTML=ds.map(d=>`<option value="${esc(d.code)}">${esc(d.name)}</option>`).join('');
+  if(ds.some(d=>d.code===cur))$('#dept').value=cur;else if(ds.some(d=>d.code==='IM'))$('#dept').value='IM';
+  fillGrade();
+}
+function fillGrade(){
+  const d=findEdu($('#sys').value,$('#dept').value),cur=$('#grade').value;
+  $('#grade').innerHTML=(d?.grades||[]).map(g=>`<option value="${g}">${'一二三四'[g-1]||g}年級</option>`).join('');
+  if(d?.grades.includes(cur))$('#grade').value=cur;
+  fillCls();
+}
+function fillCls(){
+  const d=findEdu($('#sys').value,$('#dept').value),cs=d?classesOf(d.edu,$('#grade').value):[],cur=$('#cls').value;
+  $('#cls').innerHTML=cs.length?cs.map(c=>`<option value="${c}">${c}班</option>`).join(''):'<option value="">不分班</option>';
+  if(cs.includes(cur))$('#cls').value=cur;
+}
+function fillMinor(){
+  const t=$('#mtype').value,cur=$('#mdept').value;
+  $('#mdept').disabled=!t;
+  $('#mdept').innerHTML=t?deptsOf('四技').filter(d=>d.code!==$('#dept').value).map(d=>`<option value="${esc(d.code)}">${esc(d.name)}</option>`).join(''):'<option value="">—</option>';
+  if(cur)$('#mdept').value=cur;
+}
+['#sys'].forEach(s=>$(s).addEventListener('change',fillSetup));
+$('#dept').addEventListener('change',()=>{fillGrade();fillMinor()});
+$('#grade').addEventListener('change',fillCls);
+$('#mtype').addEventListener('change',fillMinor);
+
+function showSetup(){
+  $('#app').hidden=true;$('#setup').hidden=false;
+  const p=S.profile;
+  if(p){$('#sys').value=p.sys;fillSetup();$('#dept').value=p.dept;fillGrade();$('#grade').value=p.grade;fillCls();$('#cls').value=p.cls;$('#mtype').value=p.mtype||'';fillMinor();if(p.mdept)$('#mdept').value=p.mdept;$('#nick').value=p.nick||''}
+  else{fillSetup();fillMinor()}
+}
+function enter(){$('#setup').hidden=true;$('#app').hidden=false;render()}
+$('#setupForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const d=findEdu($('#sys').value,$('#dept').value);if(!d)return;
+  const mt=$('#mtype').value;
+  S.profile={sys:d.sys,dept:d.code,edu:d.edu,grade:$('#grade').value,cls:$('#cls').value,mtype:mt,mdept:mt?$('#mdept').value:'',nick:$('#nick').value.trim()};
+  const mc=myClass();
+  S.picked=Object.values(mc.req).filter(ids=>ids.length===1).map(ids=>ids[0]);
+  tab='req';save();enter();
+  const cr=S.picked.reduce((a,id)=>a+C[id].cr,0),multi=Object.values(mc.req).filter(ids=>ids.length>1).length;
+  say(S.picked.length?`已預先排入 ${S.picked.length} 門必修，共 ${cr} 學分${multi?`；另有 ${multi} 門必修要自己選班`:''}`:'這個班這學期沒有可以自動排入的必修');
+});
+$('#btnReset').addEventListener('click',showSetup);
+
+/* ---------- 側欄事件 ---------- */
+$('#q').addEventListener('input',renderSide);
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;renderSide()}});
+$('#deptFilter').addEventListener('change',e=>{deptF=e.target.value;renderSide()});
+$('#dimFilter').addEventListener('change',e=>{dimF=e.target.value;renderSide()});
+$('#engFilter').addEventListener('change',e=>{S.eng=e.target.value;save();render()});
+$('#list').addEventListener('click',e=>{const a=e.target.closest('[data-add]');if(a)toggle(a.dataset.add);const i=e.target.closest('[data-info]');if(i)openModal(i.dataset.info)});
+$('#list').addEventListener('keydown',e=>{const c=e.target.closest('.card');if(c&&e.key==='Enter'&&e.target===c)openModal(c.dataset.id)});
+$('#todo').addEventListener('click',e=>{if(e.target.closest('[data-eng]')){tab='lang';renderSide();$('#engFilter').focus();return}const b=e.target.closest('[data-find]');if(!b)return;const n=b.dataset.find;const inReq=myClass().req[n];tab=inReq?'req':'all';deptF='';$('#deptFilter').value='';$('#q').value=inReq?'':n;renderSide();$('#q').focus()});
+
+/* ---------- 時間篩選 ---------- */
+function renderTf(){
+  const tf=new Set(S.tf||[]),busy=occ();
+  let h='<span></span>'+ALLN.map(d=>`<span>${d}</span>`).join('');
+  PER.forEach((p,pi)=>{h+=`<span>${p[0]}</span>`+ALLD.map(d=>{const k=d+pi;return`<button data-k="${k}" aria-pressed="${tf.has(k)}" class="${busy[k]?'busy':''}" aria-label="${d}${p[0]}">${d}${p[0]}</button>`}).join('')});
+  $('#tfGrid').innerHTML=h;
+}
+function setTf(list){S.tf=[...new Set(list)];save();renderTf();renderSide()}
+$('#tfBtn').addEventListener('click',()=>{const p=$('#tfPanel');p.hidden=!p.hidden;$('#tfBtn').setAttribute('aria-expanded',!p.hidden);if(!p.hidden)renderTf()});
+$('#showR').addEventListener('change',e=>{S.showR=e.target.checked;save();renderSide()});
+$('.tfact').addEventListener('click',e=>{const b=e.target.closest('[data-tf]');if(!b)return;const busy=occ(),all=ALLD.flatMap(d=>PER.map((p,pi)=>d+pi));
+  if(b.dataset.tf==='free')setTf(all.filter(k=>!busy[k]));else if(b.dataset.tf==='day')setTf(all.filter(k=>+k.slice(1)<10));else setTf([])});
+let paint=null;
+$('#tfGrid').addEventListener('pointerdown',e=>{const b=e.target.closest('button[data-k]');if(!b)return;e.preventDefault();paint={on:b.getAttribute('aria-pressed')!=='true',set:new Set(S.tf||[])};apply(b)});
+function apply(b){const k=b.dataset.k;paint.on?paint.set.add(k):paint.set.delete(k);b.setAttribute('aria-pressed',paint.on)}
+$('#tfGrid').addEventListener('pointermove',e=>{if(!paint)return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('#tfGrid button[data-k]');if(b)apply(b)});
+document.addEventListener('pointerup',()=>{if(paint){const s=[...paint.set];paint=null;setTf(s)}});
+
+/* ---------- 預覽小視窗 ---------- */
+const tip=$('#tip');let tipId=null,tt=0,mx=0,my=0;
+function placeTip(){const w=tip.offsetWidth,h=tip.offsetHeight;let x=mx+16,y=my+16;if(x+w>innerWidth-8)x=mx-w-16;if(y+h>innerHeight-8)y=my-h-16;tip.style.left=Math.max(8,x)+'px';tip.style.top=Math.max(8,y)+'px'}
+function hideTip(){clearTimeout(tt);tip.hidden=true;tipId=null}
+function fillTip(id){
+  const c=C[id],revs=revOf(c),style=tip.querySelector('style').outerHTML;
+  const gp=revs.length?`<div class="m" style="margin-top:8px"><b class="rt">網路評價 ${revs.length} 則</b>：${esc(revs.map(r=>r.tag).filter(Boolean).join('、'))}</div><div class="m" style="margin-top:4px">${esc(revs[0].sum.slice(0,60))}${revs[0].sum.length>60?'…':''}</div>`:'';
+
+  const ol=olOf(c),gr=ol?parseGrade(ol[4]):[];
+  tip.innerHTML=style+`<h3>${esc(c.name)}</h3><div class="m">${esc(c.teacher||'教師未定')} · ${c.cr} 學分 · ${REQ[c.req]}</div><div class="m">${esc(timeTxt(c))}${c.room?' · '+esc(c.room):''}</div><div class="m">已選 ${c.chosen}${c.cap?' / 限 '+c.cap:''} 人</div>${gp}${gr.length?`<div class="m" style="margin-top:6px">評分：${esc(gr.slice(0,4).map(g=>g[0]+' '+g[1]+'%').join('、'))}${gr.length>4?'…':''}</div>`:''}<div class="m" style="margin-top:6px">雙擊看詳情</div>`;
+}
+document.addEventListener('pointermove',e=>{
+  mx=e.clientX;my=e.clientY;
+  if(drag){moveDrag(e);return}
+  if(e.pointerType!=='mouse')return;
+  const c=e.target.closest('.card,.blk');
+  if(!c||!$('#modal').hidden){if(tipId)hideTip();return}
+  const id=c.dataset.id;
+  if(id!==tipId){hideTip();tipId=id;tt=setTimeout(()=>{fillTip(id);tip.hidden=false;placeTip()},180)}
+  else if(!tip.hidden)placeTip();
+});
+document.addEventListener('pointerleave',hideTip);
+
+/* ---------- 拖曳 ---------- */
+const ghost=$('#ghost');let drag=null;
+document.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.card,.blk');
+  if(!el||e.button>0||e.target.closest('button'))return;
+  if(e.pointerType!=='mouse'&&el.classList.contains('card')&&!e.target.closest('.grip'))return;
+  drag={id:el.dataset.id,from:el.classList.contains('blk')?'grid':'side',x0:e.clientX,y0:e.clientY,on:false};
+});
+function inRect(sel){const el=$(sel);if(!el||el.offsetParent===null)return false;const r=el.getBoundingClientRect();return mx>=r.left&&mx<=r.right&&my>=r.top&&my<=r.bottom}
+const overBoard=()=>inRect('#gridWrap')||inRect('#notimeWrap');
+function moveDrag(e){
+  if(!drag.on){if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6)return;startDrag()}
+  e.preventDefault();
+  ghost.style.transform=`translate(${mx+12}px,${my+12}px)`;
+  $('#gridWrap').classList.toggle('over',drag.from==='side'&&overBoard());
+  ghost.style.opacity=drag.from==='grid'&&!overBoard()?'.6':'1';
+}
+function startDrag(){
+  drag.on=true;hideTip();document.body.classList.add('dragging');
+  const c=C[drag.id];ghost.textContent=drag.from==='grid'?`拖出表格以移除「${c.name}」`:c.name;ghost.hidden=false;
+  const m=occ();
+  c.sl.forEach(s=>{const cell=document.querySelector(`.cell[data-k="${s.k}"]`);const others=(m[s.k]||[]).filter(x=>x!==drag.id&&C[x].name!==c.name);cell?.classList.add(others.length?'tgtbad':'tgt')});
+  if(drag.from==='grid')document.querySelectorAll(`.blk[data-id="${drag.id}"]`).forEach(b=>b.classList.add('lift'));
+}
+function endDrag(drop){
+  if(drag?.on){
+    const inside=overBoard(),{id,from}=drag;
+    ghost.hidden=true;document.body.classList.remove('dragging');$('#gridWrap').classList.remove('over');
+    document.querySelectorAll('.tgt,.tgtbad,.lift').forEach(x=>x.classList.remove('tgt','tgtbad','lift'));
+    drag=null;
+    if(drop&&from==='side'&&inside)toggle(id,true);
+    else if(drop&&from==='grid'&&!inside)toggle(id,false);
+  }
+  drag=null;
+}
+document.addEventListener('pointerup',()=>endDrag(true));
+document.addEventListener('pointercancel',()=>endDrag(false));
+
+/* ---------- 詳細資訊 ---------- */
+document.addEventListener('dblclick',e=>{const el=e.target.closest('.card,.blk');if(el&&!e.target.closest('button'))openModal(el.dataset.id)});
+let lastFocus=null;
+function openModal(id){
+  hideTip();lastFocus=document.activeElement;
+  const c=C[id],revs=revOf(c),on=S.picked.includes(id);
+  let gh='<div class="empty">網路上沒找到這門課的公開評價。可以用下面的 Google 搜尋或 myNTUST 再找找。</div>';
+  if(revs.length)gh=`<div class="revs">${revs.map(r=>`<div class="rev"><div class="revh">${r.tag?`<span class="tag${/推薦|甜|涼|輕/.test(r.tag)?' r':/避雷|硬|難|不甜/.test(r.tag)?' x':''}">${esc(r.tag)}</span>`:''}${r.grade?`<span class="tag">原 PO ${esc(r.grade)}</span>`:''}<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.src)}</a><span class="note">${esc(r.when)}</span></div><p>${esc(r.sum)}</p></div>`).join('')}</div><p class="note" style="margin-top:8px">摘要是改寫的個人心得，不代表全班成績；老師、評分方式可能已經改變。</p>`;
+  $('#dlg').innerHTML=`<header><div><small class="note">${c.pseudo?'體育必修':esc(c.id)+' · '+esc(DEPTNAME[c.dept]||c.dept)}</small><h2 id="mTitle">${esc(c.name)}</h2><div>${esc(c.teacher||'教師未定')}</div></div><button class="x" data-close aria-label="關閉">×</button></header>
+  <div class="facts"><div><small>學分</small>${c.cr}</div><div><small>類別</small>${REQ[c.req]}${c.ay==='F'?'（全年）':''}</div><div><small>上課時間</small>${esc(timeTxt(c))}</div><div><small>教室</small>${esc(c.room||'未定')}</div><div><small>已選／限修</small>${c.chosen} / ${c.cap||'不限'}</div>${c.dim?`<div><small>通識向度</small>${esc(c.dim)} ${esc(DIMS[c.dim]||'')}</div>`:''}</div>
+  ${c.notes.length?`<h3>備註</h3><div class="notes">${c.notes.map(n=>`<span>${esc(n)}</span>`).join('')}</div>`:''}
+  <div id="olBox"></div>
+  ${c.pseudo?'':`<h3>網路評價</h3>${gh}
+  <h3>其他資訊</h3><div class="links"><button data-qc="${esc(c.id)}">在課程查詢系統看這門課</button><a href="https://www.google.com/search?q=${encodeURIComponent('台科 '+c.name.replace(/\((上|下)\)$/,'')+' '+(c.teacher||'').split(',')[0]+' 評價')}" target="_blank" rel="noopener">Google 搜尋這堂課的評價</a><button data-myn="${esc(c.name+' '+(c.teacher||''))}">複製課名並開 myNTUST</button></div>`}
+  <p class="note" id="mynNote" style="margin-top:6px"></p>
+  <footer><button class="ghostbtn" data-close>關閉</button><button class="primary" data-tog="${esc(id)}">${on?'從課表移除':'加入課表'}</button></footer>`;
+  $('#modal').hidden=false;$('#dlg').querySelector('.x').focus();
+  if(!c.pseudo){$('#olBox').innerHTML=OUT?olHtml(c):'<p class="note">課程大綱載入中…</p>';loadOutline().then(()=>{if(!$('#modal').hidden&&$('#mTitle')?.textContent===c.name)$('#olBox').innerHTML=olHtml(c)})}
+}
+function olHtml(c){
+  const ol=OUT&&olOf(c);if(!ol)return'';
+  const [obj,content,usedPrev,prevT,grading,tb,gPrev,gPrevT]=ol,gr=parseGrade(grading),blk=(t,v)=>v?`<h4 class="olh">${t}</h4><p class="olp">${esc(v)}</p>`:'';
+  const from=(t)=>`以下是 ${esc(SEMTXT(OUT.prev))} 的內容${t&&t!==c.teacher?`（當時是 ${esc(t)} 老師開）`:''}`;
+  const gh=gr.length?`<h4 class="olh">評分方式</h4><div class="grade">${gr.map(g=>`<div><span>${esc(g[0])}</span><span class="bar"><i style="width:${Math.min(100,g[1])}%"></i></span><b>${g[1]}%</b></div>`).join('')}</div><details><summary>評分原文</summary><p class="olp">${esc(grading)}</p></details>`:blk('評分方式',grading);
+  return`<h3>課程大綱</h3>${usedPrev&&(obj||content)?`<p class="note" style="margin:0 0 6px">本學期大綱還沒寫，${from(prevT)}。</p>`:''}${blk('課程宗旨／目標',obj)}${blk('課程大綱',content)}
+  ${grading||tb?`${gPrev?`<p class="note" style="margin:14px 0 0">本學期還沒寫評分和教科書，${from(gPrevT)}。</p>`:''}${gh}${blk('教科書',tb)}`:''}`;
+}
+function parseGrade(t){
+  const out=[];if(!t)return out;
+  t.split(/\n|；|;/).forEach(line=>{for(const m of line.matchAll(/([^%％]*?)(\d{1,3}(?:\.\d+)?)\s*[%％]/g)){
+    const name=m[1].replace(/^[\s\d.、，,;；:：)）•*\-]+/,'').replace(/[\s:：(（=＝\-]+$/,'').trim();const v=+m[2];
+    if(name&&v>0&&v<=100)out.push([name.slice(0,48),v])}});
+  const sum=out.reduce((a,b)=>a+b[1],0);return sum>=70&&sum<=130?out:[];
+}
+function closeModal(){$('#modal').hidden=true;lastFocus?.focus?.()}
+$('#modal').addEventListener('click',async e=>{
+  if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal();
+  const t=e.target.closest('[data-tog]');if(t){toggle(t.dataset.tog);closeModal()}
+  const q=e.target.closest('[data-qc]');
+  if(q){let ok=false;try{await navigator.clipboard.writeText(q.dataset.qc);ok=true}catch(err){}
+    window.open('https://querycourse.ntust.edu.tw/querycourse/#/','_blank','noopener');
+    $('#mynNote').innerHTML=`${ok?'已複製課號 <b>'+esc(q.dataset.qc)+'</b>，':'課號是 <b>'+esc(q.dataset.qc)+'</b>，'}在課程查詢系統的「課程代碼」欄貼上後按查詢，再點課名就能看完整大綱。學校系統不支援用網址直接帶出某一門課。如果沒有自動開新分頁，請點 <a href="https://querycourse.ntust.edu.tw/querycourse/#/" target="_blank" rel="noopener">課程查詢系統</a>。`}
+  const m=e.target.closest('[data-myn]');
+  if(m){let ok=false;try{await navigator.clipboard.writeText(m.dataset.myn);ok=true}catch(err){}
+    $('#mynNote').innerHTML=(ok?'已複製課名，':'')+'請到 <a href="https://myntust.com/" target="_blank" rel="noopener">myNTUST</a> 登入後貼上搜尋。'}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
+
+/* ---------- 啟動 ---------- */
+function start(d){
+  if(d&&d.profile)S=d;
+  else try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.profile)S=j}catch(e){}
+  fetch('reviews.json').then(r=>r.json()).then(r=>{REV=r.R||{};REVUP=r.updated||''}).catch(()=>{}).then(()=>fetch('data.json')).then(r=>r.json()).then(data=>{
+    prep(data);
+    $('#deptFilter').innerHTML='<option value="">全部開課系所</option>'+[...new Set(Object.values(C).filter(c=>c.dept!=='PE'&&!isLang(c)).map(c=>c.dept))].map(k=>[k,DEPTNAME[k]||k]).sort((a,b)=>a[1].localeCompare(b[1],'zh-Hant')).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');
+    $('#loadNote').textContent=`已載入 ${SEMTXT(data.sem)} 共 ${Object.keys(C).length} 門課。`;
+    $('#go').disabled=false;
+    if(S.profile&&findEdu(S.profile.sys,S.profile.dept))myClass();
+    S.picked=(S.picked||[]).filter(id=>C[id]);
+    setTimeout(loadOutline,800);
+    if(S.profile&&findEdu(S.profile.sys,S.profile.dept))enter();else showSetup();
+  }).catch(()=>{$('#loadNote').textContent='課程資料載入失敗，請重新整理。'});
+}
+H?.ready?H.ready(start):start(H?.data??{});
+}
+</script>
+</body>
+</html>
