@@ -44,3 +44,11 @@ repo 的「Actions」分頁 → 左邊「更新課程資料」→「Run workflow
 - 同學的課表只存在各自的瀏覽器，網站和 GitHub 都不存任何個人資料。
 - 如果 repo 很久沒有變動，GitHub 可能會暫停排程並寄信通知，點信裡的連結重新啟用就好。
 - 非官方工具，選課請以學校系統為準。
+
+## 群組功能（`group` 分支）
+建立群組、輸入代碼加入，就能比對朋友的課表、看大家都有空的時段和一起修的課。後端是 `functions/api/group/`（Cloudflare Pages Functions），資料存在 Cloudflare KV。
+
+第一次使用要在 Cloudflare 設定一次：
+1. 左邊「Storage & Databases」→「KV」→「Create」，名稱填 `ntust-groups`。
+2. 回到 Pages 專案 →「Settings」→「Bindings」（或「Functions」→「KV namespace bindings」）→「Add」→ 類型選 KV namespace，**Variable name 填 `GROUPS`**，選剛剛建立的 `ntust-groups`。Production 和 Preview 都要加。
+3. 到「Deployments」對最新的部署按「Retry deployment」，讓設定生效。
