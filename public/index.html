@@ -310,11 +310,11 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   <div id="avOut">
     <form id="avForm" style="display:grid;gap:12px">
       <label>暱稱<input type="text" id="avName" maxlength="20" autocomplete="username" required></label>
-      <label>密碼<input type="password" id="avPw" maxlength="200" autocomplete="current-password" required></label>
+      <label>密碼（選填）<input type="password" id="avPw" maxlength="200" autocomplete="current-password" placeholder="不填也可以"></label>
       <p class="gerr" id="avErr" aria-live="polite"></p>
-      <div class="row"><button class="primary" type="submit" data-act="login">登入</button><button class="ghostbtn" type="submit" data-act="register">用這組註冊</button></div>
+      <div class="row"><button class="primary" type="submit" data-act="login">登入</button><button class="ghostbtn" type="submit" data-act="register">用這個暱稱註冊</button></div>
     </form>
-    <p class="note" style="margin:8px 0 0">登入後，課表和設定會在你的手機、電腦之間同步。密碼沒有格式限制，但請不要用跟其他重要網站一樣的密碼；忘記密碼沒辦法找回，只能重新註冊。</p>
+    <p class="note" style="margin:8px 0 0">登入後，課表和設定會在你的手機、電腦之間同步。密碼可以不設：不設的話，知道暱稱的人都能登入並修改你的課表。有設密碼的話請不要用跟其他重要網站一樣的，忘記了沒辦法找回。</p>
   </div>
   <div id="avIn" hidden>
     <p style="margin:0">已用 <b id="avWho"></b> 登入，課表會自動同步。</p>
@@ -794,7 +794,7 @@ $('#avForm').addEventListener('submit',e=>{
     if(act==='register'){aLast=JSON.stringify({data:aData()});$('#avErr').textContent=''}
     else if(!aApply(r.data))aPush();
     if(S.profile&&!S.profile.nick){S.profile.nick=r.name;save()}
-    aOpen();$('#avSync').textContent=act==='register'?'註冊完成，之後在其他裝置用同一組暱稱和密碼登入就好':'已載入你的課表';
+    aOpen();$('#avSync').textContent=act==='register'?(password?'註冊完成，之後在其他裝置用同一組暱稱和密碼登入就好':'註冊完成，之後在其他裝置輸入同一個暱稱就能登入'):'已載入你的課表';
   }).catch(err=>{$('#avErr').textContent=err.message});
 });
 $('#avLogout').addEventListener('click',()=>{aApi('logout',{method:'POST'}).catch(()=>{}).finally(()=>{ACC=null;aSaveAcc();aBtn();aOpen()})});

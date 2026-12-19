@@ -1,4 +1,5 @@
-// 暱稱＋密碼帳號，用來在不同裝置同步課表。使用同一個 KV（GROUPS）。
+// 暱稱帳號（密碼選填），用來在不同裝置同步課表。使用同一個 KV（GROUPS）。
+// 沒設密碼的帳號，只要暱稱就能登入。
 // POST /api/account/register {name, password, data}  註冊並上傳目前課表
 // POST /api/account/login    {name, password}        登入，取回課表
 // GET  /api/account/data     (Authorization: Bearer)  取回課表
@@ -54,26 +55,26 @@ export async function onRequest({ request, env, params }) {
     const name = String(body.name || "").normalize("NFKC").trim().slice(0, 20);
     const pw = String(body.password || "");
     if (!name) return json({ error: "請輸入暱稱" }, 400);
-    if (!pw) return json({ error: "請輸入密碼" }, 400);
     if (pw.length > 200) return json({ error: "密碼太長了" }, 400);
     const ukey = keyOf(name);
     if (await env.GROUPS.get(ukey)) return json({ error: "這個暱稱已經有人用了，換一個試試" }, 409);
     const data = cleanData(body.data);
     if (!data) return json({ error: "資料格式不對" }, 400);
     const salt = rand(16);
-    const u = { name, salt, hash: await hash(pw, salt), data, updated: Date.now(), created: Date.now() };
+    const u = { name, salt, hash: pw ? await hash(pw, salt) : "", data, updated: Date.now(), created: Date.now() };
     await env.GROUPS.put(ukey, JSON.stringify(u), { expirationTtl: USER_TTL });
     return json({ token: await newSession(env, ukey), name, data, updated: u.updated });
   }
 
   if (path === "login" && m === "POST") {
     const name = String(body.name || "").trim(), pw = String(body.password || "");
-    if (!name || !pw) return json({ error: "請輸入暱稱和密碼" }, 400);
+    if (!name) return json({ error: "請輸入暱稱" }, 400);
     const ukey = keyOf(name);
     const raw = await env.GROUPS.get(ukey);
     const u = raw ? JSON.parse(raw) : null;
-    const ok = u && same(await hash(pw, u.salt), u.hash);
-    if (!ok) return json({ error: "暱稱或密碼不對" }, 401);
+    if (!u) return json({ error: "找不到這個暱稱，要先註冊" }, 404);
+    if (u.hash && !same(await hash(pw, u.salt), u.hash))
+      return json({ error: pw ? "密碼不對" : "這個暱稱有設密碼，請輸入密碼" }, 401);
     return json({ token: await newSession(env, ukey), name: u.name, data: u.data, updated: u.updated });
   }
 
