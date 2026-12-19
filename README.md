@@ -1,5 +1,7 @@
 # 台科大排課助手
 
+**👉 網站：[https://ntust-planner.pages.dev](https://ntust-planner.pages.dev)**
+
 非官方的台科大排課工具：選科系、年級、班級後自動排入必修，拖曳排課、預覽、課程大綱與網路評價。
 
 - 網站放在 **Cloudflare Pages**（免費），內容就是 `public/` 資料夾。
