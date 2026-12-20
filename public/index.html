@@ -838,7 +838,7 @@ function minorSpec(){
   return{...MINORS.Y[y][kind][p.mdept],year:y,want,kind};
 }
 const nameIn=(names,n)=>names.some(x=>nn(x)===n);
-function isMinorCourse(no,name){const sp=minorSpec();if(!sp||sp.none)return false;const n=nn(name);
+function isMinorCourse(no,name){const sp=minorSpec();if(!sp||sp.none||sp.closed)return false;const n=nn(name);
   return (sp.items||[]).some(it=>nameIn(it.names,n))||(sp.picks||[]).some(pk=>pk.options.some(o=>nameIn(o,n)))||(!!sp.pool&&(no||'').toUpperCase().startsWith(sp.pool.prefix))}
 const nn=s=>String(s||'').replace(/\s+/g,'').replace(/（/g,'(').replace(/）/g,')').replace(/[－—]/g,'-');
 const passed=r=>r.grade in GP?GP[r.grade]>=1.7:['通過','抵免','免修','成績未到'].includes(r.grade);
@@ -933,7 +933,7 @@ function calc(){
 }
 function reclass(){(S.hist||[]).forEach(r=>{if(!r.man)r.cat=classify(r.no,r.name)})}
 function minorEval(){
-  const sp=minorSpec();if(!sp||sp.none)return sp;
+  const sp=minorSpec();if(!sp||sp.none||sp.closed)return sp;
   const hp=(S.hist||[]).filter(passed),pl=S.picked.map(id=>C[id]).filter(c=>c&&!c.pseudo);
   const find=(names,list)=>list.find(r=>nameIn(names,nn(r.name)));
   const used=new Set();let has=0,plc=0;
@@ -969,6 +969,7 @@ function hRender(){
   $('#hEngMod').value=S.eng||'';
   const M=minorEval(),p=S.profile,stx={ok:'<span class="st ok">已修</span>',pl:'<span class="st pl">這學期排了</span>',no:'<span class="st no">未修</span>',dup:'<span class="st pl">主修必修已修</span>'};
   if(!p.mdept){$('#hMinorT').textContent='輔系／雙主修';$('#hMinor').innerHTML='<p class="note" style="margin:0">沒有設定輔系或雙主修。要加的話，按課表右上角「重新設定」，在「輔系／雙主修」那欄選科系。</p>'}
+  else if(M&&M.closed){$('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}`;$('#hMinor').innerHTML=`<p class="note" style="margin:0">${esc(M.closed)}（<a href="${esc(M.srcUrl)}" target="_blank" rel="noopener">教務處公告</a>）</p>`}
   else if(!M||M.none){$('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}`;$('#hMinor').innerHTML=`<p class="note" style="margin:0">還沒有整理 ${esc(DEPTNAME[p.mdept])} 的${esc(p.mtype)}應修科目表。</p>`}
   else{const w=v=>Math.min(100,v/M.total*100),left=Math.max(0,M.total-M.has);
     $('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}（跟主修分開計算）`;
