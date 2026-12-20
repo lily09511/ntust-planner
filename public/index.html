@@ -380,7 +380,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   <section><h3>系上必修</h3><p class="note" id="hReqNote" style="margin:0 0 10px"></p><div class="reqg" id="hReq"></div></section>
   <section><h3>每學期 GPA</h3><div class="semg" id="hSem"></div></section>
   <section><h3>匯入以前的成績</h3>
-    <p class="note" style="margin:0 0 8px">到學校「學生資訊系統」的歷年成績頁，把成績表整個選起來複製，貼到下面再按「解析」。每行只要有課號、課名、學分、成績就認得出來；學期標題（例如「114學年度第1學期」或「1141」）也會一起讀。認不出來的可以在下面的表格手動補。</p>
+    <p class="note" style="margin:0 0 8px">到學校「學生資訊系統」的歷年成績頁，把成績表整個選起來複製，貼到下面再按「解析」。每行只要有課號、課名、學分、成績就認得出來，成績還沒出來的（寫「成績未到」或空白）也可以先貼，學分先算、GPA 不算；學期標題（例如「114學年度第1學期」或「1141」）也會一起讀。認不出來的可以在下面的表格手動補。</p>
     <textarea id="hPaste" placeholder="1141	IM1001301	微積分(上)	3	A-&#10;1141	CC1015301	新生中文說寫專題	3	A&#10;……"></textarea>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center"><button class="primary" id="hParse">解析並加入</button><button class="ghostbtn" id="hAdd">手動新增一筆</button><span class="note" id="hMsg" aria-live="polite"></span></div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="hSync"><span>成績也跟帳號同步到其他裝置（沒設密碼的帳號，知道暱稱的人就看得到）</span></label>
@@ -824,7 +824,9 @@ setInterval(()=>{if(!$('#gv').hidden&&S.group&&!document.hidden)gLoad()},60000);
 
 /* ---------- 修課紀錄、GPA、畢業進度 ---------- */
 const GP={'A+':4.3,'A':4,'A-':3.7,'B+':3.3,'B':3,'B-':2.7,'C+':2.3,'C':2,'C-':1.7,'D':1,'E':0,'X':0};
-const GRADES=[...Object.keys(GP),'通過','不通過','抵免','免修'];
+const GRADES=[...Object.keys(GP),'通過','不通過','抵免','免修','成績未到'];
+/* 成績還沒出來：先當作會拿到學分，但不算 GPA */
+const PENDING=/成績未到|未到|未送|尚未|未登錄|無成績|^[-—–]$/;
 const CAT={req:'系上必修',delec:'系上選修',ge:'通識',chi:'國文',eng:'英文',social:'社會實踐',pe:'體育',free:'自由選修',minor:'輔系／雙主修'};
 let GRAD=null,REQS=null,MINORS=null;
 /* 入學學年度：四技＝目前學年－年級＋1；二技從三年級讀起 */
@@ -839,7 +841,8 @@ const nameIn=(names,n)=>names.some(x=>nn(x)===n);
 function isMinorCourse(no,name){const sp=minorSpec();if(!sp||sp.none)return false;const n=nn(name);
   return (sp.items||[]).some(it=>nameIn(it.names,n))||(sp.picks||[]).some(pk=>pk.options.some(o=>nameIn(o,n)))||(!!sp.pool&&(no||'').toUpperCase().startsWith(sp.pool.prefix))}
 const nn=s=>String(s||'').replace(/\s+/g,'').replace(/（/g,'(').replace(/）/g,')').replace(/[－—]/g,'-');
-const passed=r=>r.grade in GP?GP[r.grade]>=1.7:['通過','抵免','免修'].includes(r.grade);
+const passed=r=>r.grade in GP?GP[r.grade]>=1.7:['通過','抵免','免修','成績未到'].includes(r.grade);
+const pend=r=>r.grade==='成績未到';
 const inGPA=r=>r.grade in GP;
 function gradCfg(){const d=S.profile?.dept;const base=GRAD?.D?.[d];if(!base&&!S.gradSet?.[d])return null;return{...(base||{total:0,req:0,delec:0,ge:15,geDims:4,chi:6,eng:12,social:1,pe:6}),...(S.gradSet?.[d]||{})}}
 function reqAll(){return(REQS?.R?.[S.profile?.dept]||[])}
@@ -865,9 +868,10 @@ function parsePaste(t){
     const code=line.match(/\b([A-Z]{2}[0-9G][0-9A-Z]{3}[0-9A-Z]{3})\b/);
     const toks=line.split(/\t|\s{2,}|,/).map(x=>x.trim()).filter(Boolean);
     const s4=toks.find(x=>/^1\d{2}[12]$/.test(x));if(s4)sem=s4;
-    const grade=[...toks].reverse().find(x=>GRADES.includes(x)||GRADES.includes(x.toUpperCase()));
+    let grade=[...toks].reverse().find(x=>GRADES.includes(x)||GRADES.includes(x.toUpperCase()));
+    if(!grade&&(toks.some(x=>PENDING.test(x))||(code&&!toks.some(x=>/^\d{1,3}(\.\d+)?$/.test(x)&&+x>9))))grade='成績未到';
     const cr=toks.find(x=>/^\d(\.\d)?$/.test(x));
-    const name=toks.filter(x=>/[\u4e00-\u9fff]/.test(x)&&!GRADES.includes(x)&&!/學年|學期/.test(x)).sort((a,b)=>b.length-a.length)[0];
+    const name=toks.filter(x=>/[\u4e00-\u9fff]/.test(x)&&!GRADES.includes(x)&&!PENDING.test(x)&&!/學年|學期/.test(x)).sort((a,b)=>b.length-a.length)[0];
     if(!name||cr===undefined||!grade||(!code&&!sem))continue;
     const g=GRADES.find(x=>x===grade||x===grade.toUpperCase());
     const no=code?code[1]:'';
@@ -893,11 +897,11 @@ function chiSplit(list){let say=0,exp=0,extra=0;list.forEach(r=>{const cr=+r.cr|
 function calc(){
   const H=S.hist||[],cfg=gradCfg(),pas={},plan={};
   Object.keys(CAT).forEach(k=>{pas[k]=0;plan[k]=0});
-  let gpN=0,gpD=0,crAll=0;const sems={},dims={},dimsPl={};
+  let gpN=0,gpD=0,crAll=0,crPend=0;const sems={},dims={},dimsPl={};
   H.forEach(r=>{
     const cr=+r.cr||0;
     if(inGPA(r)){gpN+=GP[r.grade]*cr;gpD+=cr;(sems[r.sem||'未分學期']??={n:0,d:0});sems[r.sem||'未分學期'].n+=GP[r.grade]*cr;sems[r.sem||'未分學期'].d+=cr}
-    if(passed(r)){pas[r.cat]=(pas[r.cat]||0)+cr;crAll+=cr;if(r.cat==='ge'&&r.dim)dims[r.dim]=1}
+    if(pend(r))crPend+=cr;if(passed(r)){pas[r.cat]=(pas[r.cat]||0)+cr;crAll+=cr;if(r.cat==='ge'&&r.dim)dims[r.dim]=1}
   });
   const done=new Set(H.filter(passed).map(r=>nn(r.name)));
   S.picked.forEach(id=>{const c=C[id];if(!c||c.pseudo)return;const cat=classify(c.id,c.name);plan[cat]+=c.cr;if(cat==='ge'&&c.dim)dimsPl[c.dim]=1});
@@ -916,7 +920,7 @@ function calc(){
     rows.push({k:'free',need:Math.max(0,free),has:Math.min(fHas,Math.max(0,free)),pl:Math.max(0,Math.min(fHas+fPl,Math.max(0,free))-Math.min(fHas,Math.max(0,free)))});
   }
   const counted=rows.reduce((a,r)=>a+r.has,0),countedPl=rows.reduce((a,r)=>a+r.pl,0);
-  return{cfg,pas,plan,gpa:gpD?gpN/gpD:null,gpD,crAll,sems,dims,dimsPl,done,rows,counted,countedPl,peSem,e1,e2,c1,c2};
+  return{cfg,pas,plan,gpa:gpD?gpN/gpD:null,gpD,crAll,crPend,sems,dims,dimsPl,done,rows,counted,countedPl,peSem,e1,e2,c1,c2};
 }
 function reclass(){(S.hist||[]).forEach(r=>{if(!r.man)r.cat=classify(r.no,r.name)})}
 function minorEval(){
@@ -939,7 +943,7 @@ function hOpen(){reclass();$('#hv').hidden=false;hRender()}
 function hRender(){
   const R=calc(),cfg=R.cfg,f=v=>v.toFixed(2);
   const planCr=S.picked.reduce((a,id)=>a+(C[id]?.cr||0),0);
-  $('#hTiles').innerHTML=`<div class="tile"><small>歷年 GPA</small><b>${R.gpa==null?'—':f(R.gpa)}</b><small>${R.gpD} 學分計入 GPA</small></div><div class="tile"><small>已修及格學分</small><b>${R.crAll}</b><small>${cfg?'畢業需要 '+cfg.total+' 學分':'這個系還沒有畢業學分設定'}</small></div>${cfg?`<div class="tile"><small>距離畢業</small><b>${Math.max(0,cfg.total-R.counted)}</b><small>排完這學期的課後還差 ${Math.max(0,cfg.total-R.counted-R.countedPl)} 學分</small></div>`:''}<div class="tile"><small>這學期排了</small><b>${planCr}</b><small>學分 · ${S.picked.length} 門</small></div>`;
+  $('#hTiles').innerHTML=`<div class="tile"><small>歷年 GPA</small><b>${R.gpa==null?'—':f(R.gpa)}</b><small>${R.gpD} 學分計入 GPA</small></div><div class="tile"><small>已修及格學分</small><b>${R.crAll}</b><small>${R.crPend?`其中 ${R.crPend} 學分成績未到，先當作會過 · `:''}${cfg?'畢業需要 '+cfg.total+' 學分':'這個系還沒有畢業學分設定'}</small></div>${cfg?`<div class="tile"><small>距離畢業</small><b>${Math.max(0,cfg.total-R.counted)}</b><small>排完這學期的課後還差 ${Math.max(0,cfg.total-R.counted-R.countedPl)} 學分</small></div>`:''}<div class="tile"><small>這學期排了</small><b>${planCr}</b><small>學分 · ${S.picked.length} 門</small></div>`;
   $('#hSrc').innerHTML=cfg?(cfg.src?`預設值來源：<a href="${esc(cfg.srcUrl||'#')}" target="_blank" rel="noopener">${esc(cfg.src)}</a>。`:'')+'可以在最下面的「畢業學分設定」修改。':'這個系還沒有預設的畢業學分，到最下面的「畢業學分設定」填上系上規定，就能算進度。';
   $('#hProg').innerHTML=cfg?R.rows.map(r=>{const left=Math.max(0,r.need-r.has),w=v=>r.need?Math.min(100,v/r.need*100):0;return`<div class="prow"><span>${CAT[r.k]}</span><span class="pbar"><i style="width:${w(r.has)}%"></i><i class="pl" style="width:${w(r.pl)}%"></i></span><span class="pt${left?'':' done'}">${left?`${r.has} / ${r.need}，還差 ${left}${r.pl?`（排了 ${r.pl}）`:''}`:`${r.has} / ${r.need} 完成`}</span></div>`}).join('')+`<div class="prow"><span>體育</span><span class="pbar"><i style="width:${Math.min(100,R.peSem/(cfg.pe||6)*100)}%"></i></span><span class="pt${R.peSem>=(cfg.pe||6)?' done':''}">${R.peSem} / ${cfg.pe||6} 學期</span></div>`:'';
   const ck=(ok,pl)=>ok?'<span class="st ok">已修</span>':pl?'<span class="st pl">這學期排了</span>':'<span class="st no">未修</span>';
@@ -983,7 +987,7 @@ function hTable(){
   if(!H.length){$('#hTab').innerHTML='<tr><td class="note">還沒有修課紀錄。貼上成績或按「手動新增一筆」。</td></tr>';return}
   const idx=H.map((r,i)=>i).sort((a,b)=>(H[a].sem||'9999').localeCompare(H[b].sem||'9999'));
   let last=null,h='<tr><th>學期</th><th>課號</th><th>課名</th><th>學分</th><th>成績</th><th>類別</th><th>通識向度</th><th></th></tr>';
-  idx.forEach(i=>{const r=H[i];if(r.sem!==last){last=r.sem;const rs=H.filter(x=>x.sem===r.sem),d=rs.filter(inGPA).reduce((a,x)=>a+(+x.cr||0),0),n=rs.filter(inGPA).reduce((a,x)=>a+GP[x.grade]*(+x.cr||0),0);h+=`<tr class="semh"><td colspan="8">${r.sem?r.sem.slice(0,3)+' 學年度第 '+r.sem[3]+' 學期':'未分學期'}${d?' · GPA '+(n/d).toFixed(2):''} · ${rs.filter(passed).reduce((a,x)=>a+(+x.cr||0),0)} 學分</td></tr>`}
+  idx.forEach(i=>{const r=H[i];if(r.sem!==last){last=r.sem;const rs=H.filter(x=>x.sem===r.sem),d=rs.filter(inGPA).reduce((a,x)=>a+(+x.cr||0),0),n=rs.filter(inGPA).reduce((a,x)=>a+GP[x.grade]*(+x.cr||0),0);h+=`<tr class="semh"><td colspan="8">${r.sem?r.sem.slice(0,3)+' 學年度第 '+r.sem[3]+' 學期':'未分學期'}${d?' · GPA '+(n/d).toFixed(2):''} · ${rs.filter(passed).reduce((a,x)=>a+(+x.cr||0),0)} 學分${rs.some(pend)?`（${rs.filter(pend).reduce((a,x)=>a+(+x.cr||0),0)} 學分成績未到）`:''}</td></tr>`}
     h+=`<tr data-i="${i}"><td><input data-f="sem" value="${esc(r.sem)}" maxlength="4" style="width:64px"></td><td><input data-f="no" value="${esc(r.no)}" style="width:110px"></td><td><input data-f="name" value="${esc(r.name)}"></td><td><input data-f="cr" value="${esc(r.cr)}" inputmode="decimal" style="width:52px"></td><td><select data-f="grade">${GRADES.map(g=>`<option${g===r.grade?' selected':''}>${g}</option>`).join('')}</select></td><td><select data-f="cat">${Object.entries(CAT).map(([k,v])=>`<option value="${k}"${k===r.cat?' selected':''}>${v}</option>`).join('')}</select></td><td><select data-f="dim"><option value="">—</option>${Object.keys(DIMS).map(k=>`<option${k===r.dim?' selected':''}>${k}</option>`).join('')}</select></td><td><button data-del="${i}" aria-label="刪除">刪除</button></td></tr>`});
   $('#hTab').innerHTML=h;
 }
@@ -991,8 +995,11 @@ function hSave(){save();hRender();renderStats()}
 $('#btnHist').addEventListener('click',hOpen);
 $('#hClose').addEventListener('click',()=>{$('#hv').hidden=true;render()});
 $('#hParse').addEventListener('click',()=>{const rows=parsePaste($('#hPaste').value);if(!rows.length){$('#hMsg').textContent='沒有認出任何一筆，檢查一下每行有沒有課名、學分和成績。';return}
-  const key=r=>(r.sem||'')+'|'+(r.no||nn(r.name));const have=new Set((S.hist||[]).map(key));const add=rows.filter(r=>!have.has(key(r)));
-  S.hist=[...(S.hist||[]),...add];$('#hPaste').value='';$('#hMsg').textContent=`認出 ${rows.length} 筆，加入 ${add.length} 筆${rows.length>add.length?`（${rows.length-add.length} 筆已經有了）`:''}。類別是自動判斷的，不對可以在表格裡改。`;hSave()});
+  const key=r=>(r.sem||'')+'|'+(r.no||nn(r.name));const old=new Map((S.hist||[]).map(r=>[key(r),r]));let upd=0;
+  /* 之前成績未到、這次有成績了：直接補上成績 */
+  rows.forEach(r=>{const o=old.get(key(r));if(o&&pend(o)&&!pend(r)){o.grade=r.grade;upd++}});
+  const add=rows.filter(r=>!old.has(key(r)));
+  S.hist=[...(S.hist||[]),...add];$('#hPaste').value='';$('#hMsg').textContent=`認出 ${rows.length} 筆，加入 ${add.length} 筆${upd?`，補上 ${upd} 筆成績`:''}${rows.length-add.length-upd>0?`（${rows.length-add.length-upd} 筆已經有了）`:''}。${rows.some(pend)?`其中 ${rows.filter(pend).length} 筆成績未到，學分先算進去，GPA 先不算；成績出來後再貼一次就會補上。`:''}類別是自動判斷的，不對可以在表格裡改。`;hSave()});
 $('#hAdd').addEventListener('click',()=>{S.hist=[...(S.hist||[]),{sem:'',no:'',name:'',cr:3,grade:'A',cat:'free',dim:''}];hSave()});
 $('#hTab').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=S.hist[+tr.dataset.i],f=e.target.dataset.f;let v=e.target.value.trim();if(f==='cr')v=+v||0;r[f]=v;
   if(f==='cat')r.man=1;if((f==='no'||f==='name')&&!r.man){r.cat=classify(r.no,r.name);if(!r.dim)r.dim=dimOf(r.no,r.name)}if(f==='dim'&&v&&!r.man)r.cat='ge';hSave()});
