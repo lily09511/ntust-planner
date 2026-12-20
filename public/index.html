@@ -373,7 +373,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   <div class="htop"><h2>修課紀錄與畢業進度</h2><button class="ghostbtn" id="hClose">回到排課</button></div>
   <div class="tiles" id="hTiles"></div>
   <section><h3>畢業學分進度</h3><p class="note" id="hSrc" style="margin:0 0 10px"></p><div class="prog" id="hProg"></div>
-    <p class="note" style="margin:10px 0 0">深色＝已修過（及格），淺色＝這學期課表裡排的課。超過要求的系選修、通識學分，以及超修或不符模組的英文、國文，都會算進自由選修。</p></section>
+    <p class="note" style="margin:10px 0 0">深色＝已修過（及格），淺色＝這學期課表裡排的課。超過要求的系選修、通識學分，以及超修或低於自己模組的英文、國文，都會算進自由選修。</p></section>
   <section><h3>共同必修：國文、英文</h3><div id="hCommon"></div></section>
   <section id="hMinorSec"><h3 id="hMinorT">輔系／雙主修</h3><div id="hMinor"></div></section>
   <section><h3>通識向度（至少 <span id="hDimN">4</span> 個不同向度）</h3><div class="dims" id="hDims"></div></section>
@@ -848,12 +848,15 @@ function gradCfg(){const d=S.profile?.dept;const base=GRAD?.D?.[d];if(!base&&!S.
 function reqAll(){return(REQS?.R?.[S.profile?.dept]||[])}
 function reqOn(){const off=new Set(S.reqOff||[]);return reqAll().filter(r=>!off.has(r.name))}
 function classify(no,name){const base=classify0(no,name);return base!=='req'&&base!=='chi'&&base!=='eng'&&base!=='pe'&&base!=='social'&&isMinorCourse(no,name)?'minor':base}
+function feNotes(no,n){const c=C[no]||Object.values(C).find(c=>c.dept==='FE'&&nn(c.name)===n);return c?c.notes.join('／'):null}
 function classify0(no,name){
   const p=(no||'').slice(0,2).toUpperCase(),n=nn(name),dept=S.profile?.dept;
   if(p==='PE'||/^體育/.test(n))return'pe';
   if(/社會實踐/.test(n))return'social';
   /* CC 是通識教育中心開的，多半是共同必修（國文、英文），也有通識課 */
-  if(p==='CC'||p==='FE'){if(!/英/.test(n)&&(CHIEXP.test(n)||/國文|中文|說寫|文學|寫作|閱讀與表達/.test(n)))return'chi';if(/英/.test(n))return'eng'}
+  if(p==='CC'){if(!/英/.test(n)&&(CHIEXP.test(n)||/國文|中文|說寫|文學|寫作|閱讀與表達/.test(n)))return'chi';if(/英/.test(n))return'eng'}
+  /* FE 是語言中心的外語課，看備註有沒有「多元英文必修課程」才算英文；查不到備註的才看課名 */
+  if(p==='FE'){const nt=feNotes(no,n);if(nt!=null)return nt.includes('多元英文必修課程')?'eng':'free';return /英/.test(n)?'eng':'free'}
   /* 系上必修看課名，不看開課單位（例如管理學院 MB 開的管理與企業倫理） */
   if(reqOn().some(r=>nn(r.name)===n))return'req';
   if(p==='GE'||(no||'')[2]==='G'||dimOf(no,name))return'ge';
@@ -888,13 +891,13 @@ function parsePaste(t){
   }
   return rows;
 }
-/* 英文：依模組，核心 4 學分＋多元英文（基礎模組 4、中階／進階 8），超過或不符模組的算自由選修 */
+/* 英文：依模組，核心 4 學分＋多元英文（基礎模組 4、中階／進階 8），往上修高階模組可以算，超過或低於自己模組的算自由選修 */
 const ENGCORE=[/英文字彙與閱讀|英語口語訓練/,/整合式學術英語/,/全球英語溝通/];
 const CHIEXP=/^(表達|創意)與(文學|經典)閱讀/;
 function engMod(){if(S.eng)return +S.eng;const t=(S.hist||[]).map(r=>nn(r.name)).join('|');return /全球英語溝通/.test(t)?3:/整合式學術英語/.test(t)?2:1}
 function lvByName(name){const n=nn(name);for(let i=0;i<3;i++)if(ENGCORE[i].test(n))return{core:i+1};const c=Object.values(C).find(c=>nn(c.name)===n&&engLevel(c));return{lv:c?engLevel(c):0}}
 function engSplit(list){
-  const m=engMod(),ok={1:[1,2],2:[2,3],3:[3]}[m],cap=m===1?4:8;let core=0,multi=0,extra=0;
+  const m=engMod(),ok={1:[1,2,3],2:[2,3],3:[3]}[m],cap=m===1?4:8;let core=0,multi=0,extra=0;
   list.forEach(r=>{const cr=+r.cr||0,x=lvByName(r.name);
     if(x.core){if(x.core===m){const t=Math.min(cr,4-core);core+=t;extra+=cr-t}else extra+=cr;return}
     if(!x.lv||ok.includes(x.lv)){const t=Math.min(cr,cap-multi);multi+=t;extra+=cr-t}else extra+=cr});
@@ -938,7 +941,7 @@ function minorEval(){
   const find=(names,list)=>list.find(r=>nameIn(names,nn(r.name)));
   const used=new Set();let has=0,plc=0;
   const items=(sp.items||[]).map(it=>{const r=find(it.names,hp),q=!r&&find(it.names,pl);let st='no';
-    if(r){used.add(r);if(r.cat==='req'){st='dup'}else{st='ok';has+=it.cr}}else if(q){used.add(q);st='pl';plc+=it.cr}
+    if(r){used.add(r);if(r.cat==='req'){/* 雙主修辦法第七條：兩系都是唯一必修、沒有替代科目的，可以兼充 */if(sp.kind==='double'&&it.names.length===1){st='share';has+=it.cr}else st='dup'}else{st='ok';has+=it.cr}}else if(q){used.add(q);st='pl';plc+=it.cr}
     return{...it,st}});
   const picks=(sp.picks||[]).map(pk=>{const okO=pk.options.find(o=>o.every(n=>find([n],hp)));const plO=!okO&&pk.options.find(o=>o.every(n=>find([n],[...hp,...pl])));
     if(okO){o2u(okO,hp);has+=pk.cr}else if(plO){plc+=pk.cr}return{...pk,st:okO?'ok':plO?'pl':'no'}});
@@ -956,7 +959,7 @@ function hRender(){
   $('#hSrc').innerHTML=cfg?(cfg.src?`預設值來源：<a href="${esc(cfg.srcUrl||'#')}" target="_blank" rel="noopener">${esc(cfg.src)}</a>。`:'')+'可以在最下面的「畢業學分設定」修改。':'這個系還沒有預設的畢業學分，到最下面的「畢業學分設定」填上系上規定，就能算進度。';
   $('#hProg').innerHTML=cfg?R.rows.map(r=>{const left=Math.max(0,r.need-r.has),w=v=>r.need?Math.min(100,v/r.need*100):0;return`<div class="prow"><span>${CAT[r.k]}</span><span class="pbar"><i style="width:${w(r.has)}%"></i><i class="pl" style="width:${w(r.pl)}%"></i></span><span class="pt${left?'':' done'}">${left?`${r.has} / ${r.need}，還差 ${left}${r.pl?`（排了 ${r.pl}）`:''}`:`${r.has} / ${r.need} 完成`}</span></div>`}).join('')+`<div class="prow"><span>體育</span><span class="pbar"><i style="width:${Math.min(100,R.peSem/(cfg.pe||6)*100)}%"></i></span><span class="pt${R.peSem>=(cfg.pe||6)?' done':''}">${R.peSem} / ${cfg.pe||6} 學期</span></div>`:'';
   const ck=(ok,pl)=>ok?'<span class="st ok">已修</span>':pl?'<span class="st pl">這學期排了</span>':'<span class="st no">未修</span>';
-  const E=R.e1,E2=R.e2,MN=['','基礎模組','中階模組','進階模組'],CORE=['','英文字彙與閱讀、英語口語訓練（上下）','整合式學術英語（上下）','全球英語溝通（上下）'],ML=['','基礎或中階','中階或進階','進階'];
+  const E=R.e1,E2=R.e2,MN=['','基礎模組','中階模組','進階模組'],CORE=['','英文字彙與閱讀、英語口語訓練（上下）','整合式學術英語（上下）','全球英語溝通（上下）'],ML=['','基礎、中階或進階','中階或進階','進階'];
   $('#hCommon').innerHTML=`<div class="reqg">
    <div class="reqi">${ck(R.c1.say>=3,R.c2.say>=3)}<span>新生中文說寫專題 <span class="note">3 學分</span></span></div>
    <div class="reqi">${ck(R.c1.exp>=3,R.c2.exp>=3)}<span>表達或創意類任選一門 <span class="note">表達／創意與文學／經典閱讀，3 學分</span></span></div>
@@ -965,9 +968,9 @@ function hRender(){
    <div class="reqi">${S.engTest?'<span class="st ok">已通過</span>':'<span class="st no">未通過</span>'}<span>校定英文能力檢測 <span class="note">0 學分</span></span><label><input type="checkbox" id="hEngTest" ${S.engTest?'checked':''}>已通過</label></div>
   </div>
   <p class="note" style="margin:10px 0 0">英文模組：<select id="hEngMod" style="height:36px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)"><option value="">自動判斷（目前：${MN[E.m]}）</option><option value="1">基礎模組</option><option value="2">中階模組</option><option value="3">進階模組</option></select>
-   ${E.extra||R.c1.extra?`　超修或不符模組的英文、國文共 ${E.extra+R.c1.extra} 學分，已算進自由選修。`:''}　有抵免、免修的課，在下面的修課紀錄把成績設成「抵免」或「免修」就會算進去。</p>`;
+   ${E.extra||R.c1.extra?`　超修或低於自己模組的英文、國文共 ${E.extra+R.c1.extra} 學分，已算進自由選修。`:''}　有抵免、免修的課，在下面的修課紀錄把成績設成「抵免」或「免修」就會算進去。</p>`;
   $('#hEngMod').value=S.eng||'';
-  const M=minorEval(),p=S.profile,stx={ok:'<span class="st ok">已修</span>',pl:'<span class="st pl">這學期排了</span>',no:'<span class="st no">未修</span>',dup:'<span class="st pl">主修必修已修</span>'};
+  const M=minorEval(),p=S.profile,stx={ok:'<span class="st ok">已修</span>',pl:'<span class="st pl">這學期排了</span>',no:'<span class="st no">未修</span>',dup:'<span class="st pl">主修必修已修</span>',share:'<span class="st ok">兼充</span>'};
   if(!p.mdept){$('#hMinorT').textContent='輔系／雙主修';$('#hMinor').innerHTML='<p class="note" style="margin:0">沒有設定輔系或雙主修。要加的話，按課表右上角「重新設定」，在「輔系／雙主修」那欄選科系。</p>'}
   else if(M&&M.closed){$('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}`;$('#hMinor').innerHTML=`<p class="note" style="margin:0">${esc(M.closed)}（<a href="${esc(M.srcUrl)}" target="_blank" rel="noopener">教務處公告</a>）</p>`}
   else if(!M||M.none){$('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}`;$('#hMinor').innerHTML=`<p class="note" style="margin:0">還沒有整理 ${esc(DEPTNAME[p.mdept])} 的${esc(p.mtype)}應修科目表。</p>`}
@@ -979,7 +982,8 @@ function hRender(){
     ${M.picks.map(pk=>`<div class="reqi">${stx[pk.st]}<span>${esc(pk.label)} <span class="note">${pk.cr} 學分</span></span></div>`).join('')}
     ${M.pool?`<div class="reqi">${M.pool.has>=M.pool.cr?stx.ok:M.pool.pl?stx.pl:stx.no}<span>${esc(M.pool.label)} <span class="note">${M.pool.has} / ${M.pool.cr} 學分${M.pool.note?'，'+esc(M.pool.note):''}</span></span></div>`:''}</div>
     ${M.extra.length?`<p class="note" style="margin:12px 0 4px">應修學分以外，還要修過這些基礎課程：</p><div class="reqg">${M.extra.map(x=>`<div class="reqi">${stx[x.st]}<span>${esc(x.label)}</span></div>`).join('')}</div>`:''}
-    ${M.items.some(i=>i.st==='dup')?'<p class="note" style="margin:10px 0 0">標「主修必修已修」的課已經算在主修裡，不會重複計入；這部分學分要怎麼補，請以系上規定為準。</p>':''}`}
+    ${M.items.some(i=>i.st==='share')?'<p class="note" style="margin:10px 0 0">標「兼充」的課是主修和雙主修都列為必修、而且沒有替代科目的課，依<a href="https://www.academic.ntust.edu.tw/var/file/48/1048/img/2549/307222636.pdf" target="_blank" rel="noopener">雙主修辦法第七條</a>可以兩邊都算。</p>':''}
+    ${M.items.some(i=>i.st==='dup')?`<p class="note" style="margin:10px 0 0">標「主修必修已修」的課已經算在主修裡，這裡先不算${M.kind==='double'?'（這門在雙主修表上有替代科目，依雙主修辦法第七條不能兼充）':'（學校公告的輔系科目表沒有寫能不能跟主修重複採計）'}；實際怎麼認定、要不要另外補修，請以系上審查為準。</p>`:''}`}
   const need=cfg?.geDims||4;$('#hDimN').textContent=need;
   $('#hDims').innerHTML=Object.entries(DIMS).map(([k,v])=>`<span class="${R.dims[k]?'d1':R.dimsPl[k]?'d2':''}">${k} ${esc(v)}${R.dims[k]?' ✓':R.dimsPl[k]?'（排了）':''}</span>`).join('')+`<span class="note" style="border:0">已修 ${Object.keys(R.dims).length} 個向度${Object.keys(R.dims).length>=need?'，已達標':''}</span>`;
   const off=new Set(S.reqOff||[]),pickedN=new Set(S.picked.map(id=>nn(C[id]?.name)));
@@ -1009,13 +1013,16 @@ $('#hParse').addEventListener('click',()=>{const rows=parsePaste($('#hPaste').va
   /* 之前成績未到、這次有成績了：直接補上成績 */
   /* 重貼同一筆：沒手動改過的整筆用新的蓋掉（修正先前解析錯的）；改過的只在成績未到時補成績 */
   rows.forEach(r=>{const o=old.get(key(r));if(!o)return;
-    if(!o.ed){if(['name','cr','grade','dim','cat'].some(f=>o[f]!==r[f])){Object.assign(o,{name:r.name,cr:r.cr,grade:r.grade,dim:r.dim,cat:o.man?o.cat:r.cat});upd++}}
-    else if(pend(o)&&!pend(r)){o.grade=r.grade;upd++}});
+    /* 成績單上的課名、學分、向度為準；手動改過的欄位保留（舊資料沒記錄改了哪欄的，只保留成績） */
+    const keep=f=>o.edf?o.edf[f]:(o.ed&&f==='grade'&&!pend(o));let ch=0;
+    ['name','cr','dim','grade'].forEach(f=>{if(!keep(f)&&r[f]!==''&&o[f]!==r[f]){o[f]=r[f];ch=1}});
+    if(!o.man){const c=classify(o.no,o.name);if(r.dim&&!['chi','eng','pe','social','req'].includes(c)?o.cat!=='ge':o.cat!==c){o.cat=r.dim&&!['chi','eng','pe','social','req'].includes(c)?'ge':c;ch=1}}
+    if(ch)upd++});
   const add=rows.filter(r=>!old.has(key(r)));
   S.hist=[...(S.hist||[]),...add];$('#hPaste').value='';$('#hMsg').textContent=`認出 ${rows.length} 筆，加入 ${add.length} 筆${upd?`，更新 ${upd} 筆`:''}${rows.length-add.length-upd>0?`（${rows.length-add.length-upd} 筆已經有了）`:''}。${rows.some(pend)?`其中 ${rows.filter(pend).length} 筆成績未到，學分先算進去，GPA 先不算；成績出來後再貼一次就會補上。`:''}類別是自動判斷的，不對可以在表格裡改。`;hSave()});
 $('#hAdd').addEventListener('click',()=>{S.hist=[...(S.hist||[]),{sem:'',no:'',name:'',cr:3,grade:'A',cat:'free',dim:''}];hSave()});
 $('#hTab').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=S.hist[+tr.dataset.i],f=e.target.dataset.f;let v=e.target.value.trim();if(f==='cr')v=+v||0;r[f]=v;
-  r.ed=1;if(f==='cat')r.man=1;if((f==='no'||f==='name')&&!r.man){r.cat=classify(r.no,r.name);if(!r.dim)r.dim=dimOf(r.no,r.name)}if(f==='dim'&&v&&!r.man)r.cat='ge';hSave()});
+  r.ed=1;(r.edf??={})[f]=1;if(f==='cat')r.man=1;if((f==='no'||f==='name')&&!r.man){r.cat=classify(r.no,r.name);if(!r.dim)r.dim=dimOf(r.no,r.name)}if(f==='dim'&&v&&!r.man)r.cat='ge';hSave()});
 $('#hTab').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;S.hist.splice(+b.dataset.del,1);hSave()});
 $('#hReq').addEventListener('change',e=>{const n=e.target.dataset.off;if(n===undefined)return;const s=new Set(S.reqOff||[]);e.target.checked?s.add(n):s.delete(n);S.reqOff=[...s];(S.hist||[]).forEach(r=>{if(r.cat==='req'||r.cat==='delec')r.cat=classify(r.no,r.name)});hSave()});
 $('#hSync').addEventListener('change',e=>{S.histSync=e.target.checked;save()});
