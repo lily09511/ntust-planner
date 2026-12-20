@@ -863,19 +863,28 @@ function classify0(no,name){
 function dimOf(no,name){if(no&&C[no]?.dim)return C[no].dim;if(no&&!/^(GE|CC|TC)/i.test(no))return'';const n=nn(name);const c=Object.values(C).find(c=>c.dim&&nn(c.name)===n);return c?.dim||''}
 function parsePaste(t){
   const rows=[];let sem='';
+  const isG=x=>GRADES.includes(x)||GRADES.includes(x.toUpperCase());
   for(let line of t.split(/\r?\n/)){
     const h=line.match(/(\d{3})\s*學年度?\s*第?\s*([12一二上下])\s*學期/);if(h)sem=h[1]+({'一':1,'二':2,'上':1,'下':2}[h[2]]||h[2]);
     const code=line.match(/\b([A-Z]{2}[0-9G][0-9A-Z]{3}[0-9A-Z]{3})\b/);
     const toks=line.split(/\t|\s{2,}|,/).map(x=>x.trim()).filter(Boolean);
     const s4=toks.find(x=>/^1\d{2}[12]$/.test(x));if(s4)sem=s4;
-    let grade=[...toks].reverse().find(x=>GRADES.includes(x)||GRADES.includes(x.toUpperCase()));
-    if(!grade&&(toks.some(x=>PENDING.test(x))||(code&&!toks.some(x=>/^\d{1,3}(\.\d+)?$/.test(x)&&+x>9))))grade='成績未到';
-    const cr=toks.find(x=>/^\d(\.\d)?$/.test(x));
-    const name=toks.filter(x=>/[\u4e00-\u9fff]/.test(x)&&!GRADES.includes(x)&&!PENDING.test(x)&&!/學年|學期/.test(x)).sort((a,b)=>b.length-a.length)[0];
-    if(!name||cr===undefined||!grade||(!code&&!sem))continue;
+    const name=toks.filter(x=>/[\u4e00-\u9fff]/.test(x)&&!isG(x)&&!PENDING.test(x)&&!/學年|學期/.test(x)).sort((a,b)=>b.length-a.length)[0];
+    if(!name)continue;
+    const ni=toks.indexOf(name),after=toks.slice(ni+1);
+    /* 學分取課名後面第一個數字，避免抓到最前面的序號 */
+    const isCr=x=>/^\d{1,2}(\.\d)?$/.test(x)&&+x<=12;
+    const cr=after.find(isCr)??toks.find(isCr);
+    /* 成績取課名後面第一個（再後面單獨一個 A～F 的字母通常是通識向度）；寫「成績未到」或沒寫就當成績未到 */
+    const gi=after.findIndex(x=>PENDING.test(x)||isG(x));
+    let grade=gi<0?'':PENDING.test(after[gi])?'成績未到':after[gi];
+    if(!grade&&code&&!after.some(x=>/^\d{1,3}(\.\d+)?$/.test(x)&&+x>12))grade='成績未到';
+    if(cr===undefined||!grade||(!code&&!sem))continue;
     const g=GRADES.find(x=>x===grade||x===grade.toUpperCase());
     const no=code?code[1]:'';
-    rows.push({sem:sem||'',no,name,cr:+cr,grade:g,cat:classify(no,name),dim:dimOf(no,name)});
+    const dl=gi<0?'':after.slice(gi+1).find(x=>/^[A-Fa-f]$/.test(x));
+    const dim=dl?dl.toUpperCase():dimOf(no,name),c0=classify(no,name);
+    rows.push({sem:sem||'',no,name,cr:+cr,grade:g,cat:dl&&!['chi','eng','pe','social','req'].includes(c0)?'ge':c0,dim});
   }
   return rows;
 }
@@ -997,12 +1006,15 @@ $('#hClose').addEventListener('click',()=>{$('#hv').hidden=true;render()});
 $('#hParse').addEventListener('click',()=>{const rows=parsePaste($('#hPaste').value);if(!rows.length){$('#hMsg').textContent='沒有認出任何一筆，檢查一下每行有沒有課名、學分和成績。';return}
   const key=r=>(r.sem||'')+'|'+(r.no||nn(r.name));const old=new Map((S.hist||[]).map(r=>[key(r),r]));let upd=0;
   /* 之前成績未到、這次有成績了：直接補上成績 */
-  rows.forEach(r=>{const o=old.get(key(r));if(o&&pend(o)&&!pend(r)){o.grade=r.grade;upd++}});
+  /* 重貼同一筆：沒手動改過的整筆用新的蓋掉（修正先前解析錯的）；改過的只在成績未到時補成績 */
+  rows.forEach(r=>{const o=old.get(key(r));if(!o)return;
+    if(!o.ed){if(['name','cr','grade','dim','cat'].some(f=>o[f]!==r[f])){Object.assign(o,{name:r.name,cr:r.cr,grade:r.grade,dim:r.dim,cat:o.man?o.cat:r.cat});upd++}}
+    else if(pend(o)&&!pend(r)){o.grade=r.grade;upd++}});
   const add=rows.filter(r=>!old.has(key(r)));
-  S.hist=[...(S.hist||[]),...add];$('#hPaste').value='';$('#hMsg').textContent=`認出 ${rows.length} 筆，加入 ${add.length} 筆${upd?`，補上 ${upd} 筆成績`:''}${rows.length-add.length-upd>0?`（${rows.length-add.length-upd} 筆已經有了）`:''}。${rows.some(pend)?`其中 ${rows.filter(pend).length} 筆成績未到，學分先算進去，GPA 先不算；成績出來後再貼一次就會補上。`:''}類別是自動判斷的，不對可以在表格裡改。`;hSave()});
+  S.hist=[...(S.hist||[]),...add];$('#hPaste').value='';$('#hMsg').textContent=`認出 ${rows.length} 筆，加入 ${add.length} 筆${upd?`，更新 ${upd} 筆`:''}${rows.length-add.length-upd>0?`（${rows.length-add.length-upd} 筆已經有了）`:''}。${rows.some(pend)?`其中 ${rows.filter(pend).length} 筆成績未到，學分先算進去，GPA 先不算；成績出來後再貼一次就會補上。`:''}類別是自動判斷的，不對可以在表格裡改。`;hSave()});
 $('#hAdd').addEventListener('click',()=>{S.hist=[...(S.hist||[]),{sem:'',no:'',name:'',cr:3,grade:'A',cat:'free',dim:''}];hSave()});
 $('#hTab').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=S.hist[+tr.dataset.i],f=e.target.dataset.f;let v=e.target.value.trim();if(f==='cr')v=+v||0;r[f]=v;
-  if(f==='cat')r.man=1;if((f==='no'||f==='name')&&!r.man){r.cat=classify(r.no,r.name);if(!r.dim)r.dim=dimOf(r.no,r.name)}if(f==='dim'&&v&&!r.man)r.cat='ge';hSave()});
+  r.ed=1;if(f==='cat')r.man=1;if((f==='no'||f==='name')&&!r.man){r.cat=classify(r.no,r.name);if(!r.dim)r.dim=dimOf(r.no,r.name)}if(f==='dim'&&v&&!r.man)r.cat='ge';hSave()});
 $('#hTab').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;S.hist.splice(+b.dataset.del,1);hSave()});
 $('#hReq').addEventListener('change',e=>{const n=e.target.dataset.off;if(n===undefined)return;const s=new Set(S.reqOff||[]);e.target.checked?s.add(n):s.delete(n);S.reqOff=[...s];(S.hist||[]).forEach(r=>{if(r.cat==='req'||r.cat==='delec')r.cat=classify(r.no,r.name)});hSave()});
 $('#hSync').addEventListener('change',e=>{S.histSync=e.target.checked;save()});
