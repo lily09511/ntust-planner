@@ -373,7 +373,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   <div class="htop"><h2>修課紀錄與畢業進度</h2><button class="ghostbtn" id="hClose">回到排課</button></div>
   <div class="tiles" id="hTiles"></div>
   <section><h3>畢業學分進度</h3><p class="note" id="hSrc" style="margin:0 0 10px"></p><div class="prog" id="hProg"></div>
-    <p class="note" style="margin:10px 0 0">深色＝已修過（及格），淺色＝這學期課表裡排的課。超過要求的系選修、通識學分，以及超修或不符模組的英文、國文，都會算進自由選修。</p></section>
+    <p class="note" style="margin:10px 0 0">深色＝已修過（及格），淺色＝這學期課表裡排的課。超過要求的系選修、通識學分，以及超修或低於自己模組的英文、國文，都會算進自由選修。</p></section>
   <section><h3>共同必修：國文、英文</h3><div id="hCommon"></div></section>
   <section id="hMinorSec"><h3 id="hMinorT">輔系／雙主修</h3><div id="hMinor"></div></section>
   <section><h3>通識向度（至少 <span id="hDimN">4</span> 個不同向度）</h3><div class="dims" id="hDims"></div></section>
@@ -891,13 +891,13 @@ function parsePaste(t){
   }
   return rows;
 }
-/* 英文：依模組，核心 4 學分＋多元英文（基礎模組 4、中階／進階 8），超過或不符模組的算自由選修 */
+/* 英文：依模組，核心 4 學分＋多元英文（基礎模組 4、中階／進階 8），往上修高階模組可以算，超過或低於自己模組的算自由選修 */
 const ENGCORE=[/英文字彙與閱讀|英語口語訓練/,/整合式學術英語/,/全球英語溝通/];
 const CHIEXP=/^(表達|創意)與(文學|經典)閱讀/;
 function engMod(){if(S.eng)return +S.eng;const t=(S.hist||[]).map(r=>nn(r.name)).join('|');return /全球英語溝通/.test(t)?3:/整合式學術英語/.test(t)?2:1}
 function lvByName(name){const n=nn(name);for(let i=0;i<3;i++)if(ENGCORE[i].test(n))return{core:i+1};const c=Object.values(C).find(c=>nn(c.name)===n&&engLevel(c));return{lv:c?engLevel(c):0}}
 function engSplit(list){
-  const m=engMod(),ok={1:[1,2],2:[2,3],3:[3]}[m],cap=m===1?4:8;let core=0,multi=0,extra=0;
+  const m=engMod(),ok={1:[1,2,3],2:[2,3],3:[3]}[m],cap=m===1?4:8;let core=0,multi=0,extra=0;
   list.forEach(r=>{const cr=+r.cr||0,x=lvByName(r.name);
     if(x.core){if(x.core===m){const t=Math.min(cr,4-core);core+=t;extra+=cr-t}else extra+=cr;return}
     if(!x.lv||ok.includes(x.lv)){const t=Math.min(cr,cap-multi);multi+=t;extra+=cr-t}else extra+=cr});
@@ -959,7 +959,7 @@ function hRender(){
   $('#hSrc').innerHTML=cfg?(cfg.src?`預設值來源：<a href="${esc(cfg.srcUrl||'#')}" target="_blank" rel="noopener">${esc(cfg.src)}</a>。`:'')+'可以在最下面的「畢業學分設定」修改。':'這個系還沒有預設的畢業學分，到最下面的「畢業學分設定」填上系上規定，就能算進度。';
   $('#hProg').innerHTML=cfg?R.rows.map(r=>{const left=Math.max(0,r.need-r.has),w=v=>r.need?Math.min(100,v/r.need*100):0;return`<div class="prow"><span>${CAT[r.k]}</span><span class="pbar"><i style="width:${w(r.has)}%"></i><i class="pl" style="width:${w(r.pl)}%"></i></span><span class="pt${left?'':' done'}">${left?`${r.has} / ${r.need}，還差 ${left}${r.pl?`（排了 ${r.pl}）`:''}`:`${r.has} / ${r.need} 完成`}</span></div>`}).join('')+`<div class="prow"><span>體育</span><span class="pbar"><i style="width:${Math.min(100,R.peSem/(cfg.pe||6)*100)}%"></i></span><span class="pt${R.peSem>=(cfg.pe||6)?' done':''}">${R.peSem} / ${cfg.pe||6} 學期</span></div>`:'';
   const ck=(ok,pl)=>ok?'<span class="st ok">已修</span>':pl?'<span class="st pl">這學期排了</span>':'<span class="st no">未修</span>';
-  const E=R.e1,E2=R.e2,MN=['','基礎模組','中階模組','進階模組'],CORE=['','英文字彙與閱讀、英語口語訓練（上下）','整合式學術英語（上下）','全球英語溝通（上下）'],ML=['','基礎或中階','中階或進階','進階'];
+  const E=R.e1,E2=R.e2,MN=['','基礎模組','中階模組','進階模組'],CORE=['','英文字彙與閱讀、英語口語訓練（上下）','整合式學術英語（上下）','全球英語溝通（上下）'],ML=['','基礎、中階或進階','中階或進階','進階'];
   $('#hCommon').innerHTML=`<div class="reqg">
    <div class="reqi">${ck(R.c1.say>=3,R.c2.say>=3)}<span>新生中文說寫專題 <span class="note">3 學分</span></span></div>
    <div class="reqi">${ck(R.c1.exp>=3,R.c2.exp>=3)}<span>表達或創意類任選一門 <span class="note">表達／創意與文學／經典閱讀，3 學分</span></span></div>
@@ -968,7 +968,7 @@ function hRender(){
    <div class="reqi">${S.engTest?'<span class="st ok">已通過</span>':'<span class="st no">未通過</span>'}<span>校定英文能力檢測 <span class="note">0 學分</span></span><label><input type="checkbox" id="hEngTest" ${S.engTest?'checked':''}>已通過</label></div>
   </div>
   <p class="note" style="margin:10px 0 0">英文模組：<select id="hEngMod" style="height:36px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)"><option value="">自動判斷（目前：${MN[E.m]}）</option><option value="1">基礎模組</option><option value="2">中階模組</option><option value="3">進階模組</option></select>
-   ${E.extra||R.c1.extra?`　超修或不符模組的英文、國文共 ${E.extra+R.c1.extra} 學分，已算進自由選修。`:''}　有抵免、免修的課，在下面的修課紀錄把成績設成「抵免」或「免修」就會算進去。</p>`;
+   ${E.extra||R.c1.extra?`　超修或低於自己模組的英文、國文共 ${E.extra+R.c1.extra} 學分，已算進自由選修。`:''}　有抵免、免修的課，在下面的修課紀錄把成績設成「抵免」或「免修」就會算進去。</p>`;
   $('#hEngMod').value=S.eng||'';
   const M=minorEval(),p=S.profile,stx={ok:'<span class="st ok">已修</span>',pl:'<span class="st pl">這學期排了</span>',no:'<span class="st no">未修</span>',dup:'<span class="st pl">主修必修已修</span>',share:'<span class="st ok">兼充</span>'};
   if(!p.mdept){$('#hMinorT').textContent='輔系／雙主修';$('#hMinor').innerHTML='<p class="note" style="margin:0">沒有設定輔系或雙主修。要加的話，按課表右上角「重新設定」，在「輔系／雙主修」那欄選科系。</p>'}
