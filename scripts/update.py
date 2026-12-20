@@ -25,6 +25,7 @@ except Exception:
 run("fetch_data.py")
 run("fetch_pe.py")
 run("build_data.py")
+run("fetch_req.py")
 
 tw_now = datetime.datetime.utcnow() + datetime.timedelta(hours=8)
 if "--outline" in sys.argv or tw_now.weekday() == 6 or old_sem != SEM:
