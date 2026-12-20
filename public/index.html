@@ -849,13 +849,15 @@ function classify0(no,name){
   const p=(no||'').slice(0,2).toUpperCase(),n=nn(name),dept=S.profile?.dept;
   if(p==='PE'||/^體育/.test(n))return'pe';
   if(/社會實踐/.test(n))return'social';
-  if(p==='CC'){if(/國文|中文|說寫|文學|寫作|閱讀與表達/.test(n)&&!/英/.test(n))return'chi';return /英/.test(n)?'eng':'free'}
-  if(p==='FE'&&/英/.test(n))return'eng';
+  /* CC 是通識教育中心開的，多半是共同必修（國文、英文），也有通識課 */
+  if(p==='CC'||p==='FE'){if(!/英/.test(n)&&(CHIEXP.test(n)||/國文|中文|說寫|文學|寫作|閱讀與表達/.test(n)))return'chi';if(/英/.test(n))return'eng'}
+  /* 系上必修看課名，不看開課單位（例如管理學院 MB 開的管理與企業倫理） */
+  if(reqOn().some(r=>nn(r.name)===n))return'req';
   if(p==='GE'||(no||'')[2]==='G'||dimOf(no,name))return'ge';
-  if(p===dept)return reqOn().some(r=>nn(r.name)===n)?'req':'delec';
+  if(p===dept)return'delec';
   return'free';
 }
-function dimOf(no,name){if(no&&C[no]?.dim)return C[no].dim;const n=nn(name);const c=Object.values(C).find(c=>c.dim&&nn(c.name)===n);return c?.dim||''}
+function dimOf(no,name){if(no&&C[no]?.dim)return C[no].dim;if(no&&!/^(GE|CC|TC)/i.test(no))return'';const n=nn(name);const c=Object.values(C).find(c=>c.dim&&nn(c.name)===n);return c?.dim||''}
 function parsePaste(t){
   const rows=[];let sem='';
   for(let line of t.split(/\r?\n/)){

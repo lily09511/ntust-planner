@@ -32,10 +32,8 @@ for d in D["depts"]:
                 time.sleep(0.15)
             for r in rows:
                 no = r.get("CourseNo") or ""
-                if r.get("RequireOption") != "R" or not no or no[:2] in ("CC", "PE", "FE"):
-                    continue  # 共同必修、體育、英文另外算
-                if no[:2] != d["code"]:
-                    continue  # 只收本系開的必修
+                if r.get("RequireOption") != "R" or not no or no[:2] in ("CC", "PE", "FE", "GE", "TC"):
+                    continue  # 共同必修、體育、英文、通識另外算；別的單位開給本系的必修（例如 MB 管理與企業倫理）照收
                 name = r["CourseName"].strip()
                 cr = float(r.get("CreditPoint") or 0)
                 items.setdefault(name, {"name": name, "cr": int(cr) if cr == int(cr) else cr, "grade": int(g), "half": int(half)})
