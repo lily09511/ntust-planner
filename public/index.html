@@ -375,6 +375,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   <section><h3>畢業學分進度</h3><p class="note" id="hSrc" style="margin:0 0 10px"></p><div class="prog" id="hProg"></div>
     <p class="note" style="margin:10px 0 0">深色＝已修過（及格），淺色＝這學期課表裡排的課。超過要求的系選修、通識學分，以及超修或不符模組的英文、國文，都會算進自由選修。</p></section>
   <section><h3>共同必修：國文、英文</h3><div id="hCommon"></div></section>
+  <section id="hMinorSec"><h3 id="hMinorT">輔系／雙主修</h3><div id="hMinor"></div></section>
   <section><h3>通識向度（至少 <span id="hDimN">4</span> 個不同向度）</h3><div class="dims" id="hDims"></div></section>
   <section><h3>系上必修</h3><p class="note" id="hReqNote" style="margin:0 0 10px"></p><div class="reqg" id="hReq"></div></section>
   <section><h3>每學期 GPA</h3><div class="semg" id="hSem"></div></section>
@@ -824,15 +825,27 @@ setInterval(()=>{if(!$('#gv').hidden&&S.group&&!document.hidden)gLoad()},60000);
 /* ---------- 修課紀錄、GPA、畢業進度 ---------- */
 const GP={'A+':4.3,'A':4,'A-':3.7,'B+':3.3,'B':3,'B-':2.7,'C+':2.3,'C':2,'C-':1.7,'D':1,'E':0,'X':0};
 const GRADES=[...Object.keys(GP),'通過','不通過','抵免','免修'];
-const CAT={req:'系上必修',delec:'系上選修',ge:'通識',chi:'國文',eng:'英文',social:'社會實踐',pe:'體育',free:'自由選修'};
-let GRAD=null,REQS=null;
+const CAT={req:'系上必修',delec:'系上選修',ge:'通識',chi:'國文',eng:'英文',social:'社會實踐',pe:'體育',free:'自由選修',minor:'輔系／雙主修'};
+let GRAD=null,REQS=null,MINORS=null;
+/* 入學學年度：四技＝目前學年－年級＋1；二技從三年級讀起 */
+function entryYear(){const p=S.profile;if(!p||!DATA)return 0;const y=+DATA.sem.slice(0,3);return p.sys==='二技'?y-(+p.grade)+3:y-(+p.grade)+1}
+function minorSpec(){
+  const p=S.profile;if(!p?.mdept||!MINORS)return null;const kind=p.mtype==='雙主修'?'double':'minor';
+  const ys=Object.keys(MINORS.Y).filter(y=>MINORS.Y[y][kind]?.[p.mdept]).map(Number).sort((a,b)=>a-b);if(!ys.length)return{none:true,kind};
+  const want=entryYear(),y=ys.includes(want)?want:(ys.filter(v=>v<=want).pop()||ys[ys.length-1]);
+  return{...MINORS.Y[y][kind][p.mdept],year:y,want,kind};
+}
+const nameIn=(names,n)=>names.some(x=>nn(x)===n);
+function isMinorCourse(no,name){const sp=minorSpec();if(!sp||sp.none)return false;const n=nn(name);
+  return (sp.items||[]).some(it=>nameIn(it.names,n))||(sp.picks||[]).some(pk=>pk.options.some(o=>nameIn(o,n)))||(!!sp.pool&&(no||'').toUpperCase().startsWith(sp.pool.prefix))}
 const nn=s=>String(s||'').replace(/\s+/g,'').replace(/（/g,'(').replace(/）/g,')').replace(/[－—]/g,'-');
 const passed=r=>r.grade in GP?GP[r.grade]>=1.7:['通過','抵免','免修'].includes(r.grade);
 const inGPA=r=>r.grade in GP;
 function gradCfg(){const d=S.profile?.dept;const base=GRAD?.D?.[d];if(!base&&!S.gradSet?.[d])return null;return{...(base||{total:0,req:0,delec:0,ge:15,geDims:4,chi:6,eng:12,social:1,pe:6}),...(S.gradSet?.[d]||{})}}
 function reqAll(){return(REQS?.R?.[S.profile?.dept]||[])}
 function reqOn(){const off=new Set(S.reqOff||[]);return reqAll().filter(r=>!off.has(r.name))}
-function classify(no,name){
+function classify(no,name){const base=classify0(no,name);return base!=='req'&&base!=='chi'&&base!=='eng'&&base!=='pe'&&base!=='social'&&isMinorCourse(no,name)?'minor':base}
+function classify0(no,name){
   const p=(no||'').slice(0,2).toUpperCase(),n=nn(name),dept=S.profile?.dept;
   if(p==='PE'||/^體育/.test(n))return'pe';
   if(/社會實踐/.test(n))return'social';
@@ -903,7 +916,24 @@ function calc(){
   const counted=rows.reduce((a,r)=>a+r.has,0),countedPl=rows.reduce((a,r)=>a+r.pl,0);
   return{cfg,pas,plan,gpa:gpD?gpN/gpD:null,gpD,crAll,sems,dims,dimsPl,done,rows,counted,countedPl,peSem,e1,e2,c1,c2};
 }
-function hOpen(){$('#hv').hidden=false;hRender()}
+function reclass(){(S.hist||[]).forEach(r=>{if(!r.man)r.cat=classify(r.no,r.name)})}
+function minorEval(){
+  const sp=minorSpec();if(!sp||sp.none)return sp;
+  const hp=(S.hist||[]).filter(passed),pl=S.picked.map(id=>C[id]).filter(c=>c&&!c.pseudo);
+  const find=(names,list)=>list.find(r=>nameIn(names,nn(r.name)));
+  const used=new Set();let has=0,plc=0;
+  const items=(sp.items||[]).map(it=>{const r=find(it.names,hp),q=!r&&find(it.names,pl);let st='no';
+    if(r){used.add(r);if(r.cat==='req'){st='dup'}else{st='ok';has+=it.cr}}else if(q){used.add(q);st='pl';plc+=it.cr}
+    return{...it,st}});
+  const picks=(sp.picks||[]).map(pk=>{const okO=pk.options.find(o=>o.every(n=>find([n],hp)));const plO=!okO&&pk.options.find(o=>o.every(n=>find([n],[...hp,...pl])));
+    if(okO){o2u(okO,hp);has+=pk.cr}else if(plO){plc+=pk.cr}return{...pk,st:okO?'ok':plO?'pl':'no'}});
+  function o2u(o,list){o.forEach(n=>{const r=find([n],list);if(r)used.add(r)})}
+  let pool=null;if(sp.pool){const pre=sp.pool.prefix,ph=hp.filter(r=>!used.has(r)&&(r.no||'').toUpperCase().startsWith(pre)&&r.cat==='minor').reduce((a,r)=>a+(+r.cr||0),0),pp=pl.filter(c=>!used.has(c)&&c.id.startsWith(pre)).reduce((a,c)=>a+c.cr,0);
+    const h=Math.min(ph,sp.pool.cr),p=Math.max(0,Math.min(ph+pp,sp.pool.cr)-h);has+=h;plc+=p;pool={...sp.pool,has:h,pl:p}}
+  const extra=(sp.extra||[]).map(x=>({...x,st:find(x.names,hp)?'ok':find(x.names,pl)?'pl':'no'}));
+  return{...sp,items,picks,pool,extra,has:Math.min(has,sp.total),pl:Math.max(0,Math.min(has+plc,sp.total)-Math.min(has,sp.total))};
+}
+function hOpen(){reclass();$('#hv').hidden=false;hRender()}
 function hRender(){
   const R=calc(),cfg=R.cfg,f=v=>v.toFixed(2);
   const planCr=S.picked.reduce((a,id)=>a+(C[id]?.cr||0),0);
@@ -922,6 +952,18 @@ function hRender(){
   <p class="note" style="margin:10px 0 0">英文模組：<select id="hEngMod" style="height:36px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)"><option value="">自動判斷（目前：${MN[E.m]}）</option><option value="1">基礎模組</option><option value="2">中階模組</option><option value="3">進階模組</option></select>
    ${E.extra||R.c1.extra?`　超修或不符模組的英文、國文共 ${E.extra+R.c1.extra} 學分，已算進自由選修。`:''}　有抵免、免修的課，在下面的修課紀錄把成績設成「抵免」或「免修」就會算進去。</p>`;
   $('#hEngMod').value=S.eng||'';
+  const M=minorEval(),p=S.profile,stx={ok:'<span class="st ok">已修</span>',pl:'<span class="st pl">這學期排了</span>',no:'<span class="st no">未修</span>',dup:'<span class="st pl">主修必修已修</span>'};
+  if(!p.mdept){$('#hMinorT').textContent='輔系／雙主修';$('#hMinor').innerHTML='<p class="note" style="margin:0">沒有設定輔系或雙主修。要加的話，按課表右上角「重新設定」，在「輔系／雙主修」那欄選科系。</p>'}
+  else if(!M||M.none){$('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}`;$('#hMinor').innerHTML=`<p class="note" style="margin:0">還沒有整理 ${esc(DEPTNAME[p.mdept])} 的${esc(p.mtype)}應修科目表。</p>`}
+  else{const w=v=>Math.min(100,v/M.total*100),left=Math.max(0,M.total-M.has);
+    $('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}（跟主修分開計算）`;
+    $('#hMinor').innerHTML=`<p class="note" style="margin:0 0 8px">依 <a href="${esc(M.srcUrl)}" target="_blank" rel="noopener">${esc(M.src)}</a>${M.year!==M.want?`（找不到 ${M.want} 學年度的版本，先用 ${M.year} 學年度）`:`，你是 ${M.want} 學年度入學`}。</p>
+    <div class="prow"><span>應修學分</span><span class="pbar"><i style="width:${w(M.has)}%"></i><i class="pl" style="width:${w(M.pl)}%"></i></span><span class="pt${left?'':' done'}">${left?`${M.has} / ${M.total}，還差 ${left}${M.pl?`（排了 ${M.pl}）`:''}`:`${M.total} 學分完成`}</span></div>
+    <div class="reqg" style="margin-top:10px">${M.items.map(it=>`<div class="reqi">${stx[it.st]}<span>${esc(it.names.join(' / '))} <span class="note">${it.cr} 學分</span></span></div>`).join('')}
+    ${M.picks.map(pk=>`<div class="reqi">${stx[pk.st]}<span>${esc(pk.label)} <span class="note">${pk.cr} 學分</span></span></div>`).join('')}
+    ${M.pool?`<div class="reqi">${M.pool.has>=M.pool.cr?stx.ok:M.pool.pl?stx.pl:stx.no}<span>${esc(M.pool.label)} <span class="note">${M.pool.has} / ${M.pool.cr} 學分${M.pool.note?'，'+esc(M.pool.note):''}</span></span></div>`:''}</div>
+    ${M.extra.length?`<p class="note" style="margin:12px 0 4px">應修學分以外，還要修過這些基礎課程：</p><div class="reqg">${M.extra.map(x=>`<div class="reqi">${stx[x.st]}<span>${esc(x.label)}</span></div>`).join('')}</div>`:''}
+    ${M.items.some(i=>i.st==='dup')?'<p class="note" style="margin:10px 0 0">標「主修必修已修」的課已經算在主修裡，不會重複計入；這部分學分要怎麼補，請以系上規定為準。</p>':''}`}
   const need=cfg?.geDims||4;$('#hDimN').textContent=need;
   $('#hDims').innerHTML=Object.entries(DIMS).map(([k,v])=>`<span class="${R.dims[k]?'d1':R.dimsPl[k]?'d2':''}">${k} ${esc(v)}${R.dims[k]?' ✓':R.dimsPl[k]?'（排了）':''}</span>`).join('')+`<span class="note" style="border:0">已修 ${Object.keys(R.dims).length} 個向度${Object.keys(R.dims).length>=need?'，已達標':''}</span>`;
   const off=new Set(S.reqOff||[]),pickedN=new Set(S.picked.map(id=>nn(C[id]?.name)));
@@ -951,7 +993,7 @@ $('#hParse').addEventListener('click',()=>{const rows=parsePaste($('#hPaste').va
   S.hist=[...(S.hist||[]),...add];$('#hPaste').value='';$('#hMsg').textContent=`認出 ${rows.length} 筆，加入 ${add.length} 筆${rows.length>add.length?`（${rows.length-add.length} 筆已經有了）`:''}。類別是自動判斷的，不對可以在表格裡改。`;hSave()});
 $('#hAdd').addEventListener('click',()=>{S.hist=[...(S.hist||[]),{sem:'',no:'',name:'',cr:3,grade:'A',cat:'free',dim:''}];hSave()});
 $('#hTab').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=S.hist[+tr.dataset.i],f=e.target.dataset.f;let v=e.target.value.trim();if(f==='cr')v=+v||0;r[f]=v;
-  if(f==='no'||f==='name'){r.cat=classify(r.no,r.name);if(!r.dim)r.dim=dimOf(r.no,r.name)}if(f==='dim'&&v)r.cat='ge';hSave()});
+  if(f==='cat')r.man=1;if((f==='no'||f==='name')&&!r.man){r.cat=classify(r.no,r.name);if(!r.dim)r.dim=dimOf(r.no,r.name)}if(f==='dim'&&v&&!r.man)r.cat='ge';hSave()});
 $('#hTab').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;S.hist.splice(+b.dataset.del,1);hSave()});
 $('#hReq').addEventListener('change',e=>{const n=e.target.dataset.off;if(n===undefined)return;const s=new Set(S.reqOff||[]);e.target.checked?s.add(n):s.delete(n);S.reqOff=[...s];(S.hist||[]).forEach(r=>{if(r.cat==='req'||r.cat==='delec')r.cat=classify(r.no,r.name)});hSave()});
 $('#hSync').addEventListener('change',e=>{S.histSync=e.target.checked;save()});
@@ -959,6 +1001,7 @@ $('#hCommon').addEventListener('change',e=>{if(e.target.id==='hEngTest'){S.engTe
 $('#hSet').addEventListener('change',e=>{const k=e.target.dataset.set;if(!k)return;const d=S.profile.dept;S.gradSet={...(S.gradSet||{})};S.gradSet[d]={...(S.gradSet[d]||{}),[k]:+e.target.value||0};hSave()});
 $('#hSetReset').addEventListener('click',()=>{if(S.gradSet)delete S.gradSet[S.profile.dept];hSave()});
 fetch('grad.json').then(r=>r.json()).then(d=>{GRAD=d;if(S.profile&&!$('#app').hidden)renderStats()}).catch(()=>{});
+fetch('minors.json').then(r=>r.json()).then(d=>{MINORS=d}).catch(()=>{});
 fetch('reqs.json').then(r=>r.json()).then(d=>{REQS=d;if(S.profile&&!$('#app').hidden)render()}).catch(()=>{});
 const passedNames=()=>new Set((S.hist||[]).filter(passed).map(r=>nn(r.name)));
 
