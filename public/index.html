@@ -142,7 +142,7 @@ aside{overflow-y:auto}
   <h1>台科大排課助手</h1>
   <span class="chip" id="who"></span>
   <div class="stat"><span><b id="sCr">0</b>學分</span><span><b id="sN">0</b>門</span><span id="sBadWrap"><b id="sBad">0</b>衝堂</span><span id="sGradWrap" hidden>距畢業<b id="sGrad" style="margin-inline-start:4px">0</b>學分</span></div>
-  <button class="ghostbtn" id="btnHist">修課紀錄</button><button class="ghostbtn" id="btnAcct">登入</button><button class="ghostbtn" id="btnGroup">群組</button><button class="ghostbtn" id="btnReset">重新設定</button>
+  <button class="ghostbtn" id="btnHist">修課紀錄</button><button class="ghostbtn" id="btnAcct">登入</button><button class="ghostbtn" id="btnGroup">群組</button><button class="ghostbtn" id="btnReset">重新設定</button><a class="ghostbtn" id="btnApk" href="https://github.com/lily09511/ntust-planner/releases/download/android/ntust-timetable.apk" download title="Android 手機的桌面週課表小工具。下載後安裝，要允許安裝未知來源的應用程式。" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center">下載 Android App</a>
 </header>
 <div class="wrap">
 <aside>
@@ -1198,6 +1198,8 @@ function start(d){
 }
 H?.ready?H.ready(start):start(H?.data??{});
 }
+
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))$('#btnApk').remove();
 </script>
 </body>
 </html>
