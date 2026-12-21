@@ -15,11 +15,13 @@ public class SyncJob extends JobService {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         if (js == null) return;
         for (JobInfo j : js.getAllPendingJobs()) if (j.getId() == ID) return; // 已經排好了
-        js.schedule(new JobInfo.Builder(ID, new ComponentName(c, SyncJob.class))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPeriodic(3600000L)
-                .setPersisted(true)
-                .build());
+        try {
+            js.schedule(new JobInfo.Builder(ID, new ComponentName(c, SyncJob.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(3600000L)
+                    .setPersisted(true)
+                    .build());
+        } catch (RuntimeException ignored) { } // 排不進去也不要讓 App 閃退
     }
 
     @Override
