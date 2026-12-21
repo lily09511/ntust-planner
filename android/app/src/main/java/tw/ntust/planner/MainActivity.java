@@ -10,10 +10,6 @@ import android.os.Bundle;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.view.View;
-import android.util.TypedValue;
-import android.graphics.Color;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -40,7 +36,7 @@ public class MainActivity extends Activity {
             "var s=JSON.stringify(o);if(s!==window.__ttLast){window.__ttLast=s;NtustApp.save(s)}}catch(e){}},2000)})();";
 
     private WebView web;
-    private TextView updateBar;
+    private volatile int latest = 0;   // 0 = 還沒檢查到；-1 = 檢查失敗
     private Store store;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -78,7 +74,6 @@ public class MainActivity extends Activity {
         // Android 15 起畫面會延伸到狀態列和手勢列底下，留出空間，避免底部導覽列被擋到
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.addView(updateBar = makeUpdateBar(), new LinearLayout.LayoutParams(-1, -2));
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1f));
         if (Build.VERSION.SDK_INT >= 30) {
             root.setOnApplyWindowInsetsListener((v, in) -> {
@@ -98,6 +93,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void save(String json) {
             if (store.saveLocal(json)) runOnUiThread(() -> TimetableWidget.renderAll(MainActivity.this));
+        }
+
+        /** 這支 App 的版本號 */
+        @JavascriptInterface
+        public int appVersion() { return BuildConfig.VERSION_CODE; }
+
+        /** 網路上最新的版本號；0 = 還在檢查，-1 = 檢查失敗 */
+        @JavascriptInterface
+        public int latestVersion() { return latest; }
+
+        /** 下載新版 */
+        @JavascriptInterface
+        public void openUpdate() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
+                            "https://github.com/lily09511/ntust-planner/releases/download/" + BuildConfig.RELEASE_TAG + "/ntust-timetable.apk")));
+                } catch (ActivityNotFoundException ignored) { }
+            });
         }
 
         @JavascriptInterface
@@ -130,25 +144,6 @@ public class MainActivity extends Activity {
         TimetableWidget.renderAll(this);
     }
 
-    /** 有新版 App 時，畫面最上面出現一條提示，點了下載新版。 */
-    private TextView makeUpdateBar() {
-        TextView t = new TextView(this);
-        int p = Math.round(12 * getResources().getDisplayMetrics().density);
-        t.setPadding(p, p, p, p);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        t.setTextColor(Color.WHITE);
-        t.setBackgroundColor(0xFF0B5D63);
-        t.setVisibility(View.GONE);
-        t.setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
-                        "https://github.com/lily09511/ntust-planner/releases/download/" + BuildConfig.RELEASE_TAG + "/ntust-timetable.apk")));
-            } catch (ActivityNotFoundException ignored) { }
-            t.setVisibility(View.GONE);
-        });
-        return t;
-    }
-
     private void checkUpdate() {
         new Thread(() -> {
             HttpURLConnection con = null;
@@ -160,17 +155,12 @@ public class MainActivity extends Activity {
                 con.setInstanceFollowRedirects(true);
                 if (con.getResponseCode() != 200) return;
                 BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream()));
-                int latest = Integer.parseInt(r.readLine().trim());
+                latest = Integer.parseInt(r.readLine().trim());
                 r.close();
-                if (latest > BuildConfig.VERSION_CODE) {
-                    runOnUiThread(() -> {
-                        updateBar.setText("有新版本的 App（1." + latest + "），點這裡下載安裝");
-                        updateBar.setVisibility(View.VISIBLE);
-                    });
-                }
             } catch (Exception ignored) {
-                // 沒網路或還沒有版本資訊就不提示
+                latest = -1; // 沒網路或還沒有版本資訊
             } finally {
+                runOnUiThread(() -> web.evaluateJavascript("window.ntustUpdate&&ntustUpdate()", null));
                 if (con != null) con.disconnect();
             }
         }).start();
