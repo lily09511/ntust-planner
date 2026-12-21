@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">台科課表</string>
+    <string name="widget_name">台科週課表</string>
+    <string name="widget_desc">顯示排課助手裡的整週課表</string>
+</resources>

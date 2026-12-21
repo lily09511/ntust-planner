@@ -1,0 +1,259 @@
+package tw.ntust.planner;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.text.TextUtils;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** 把整週課表畫成一張圖，放進桌面小工具。 */
+final class Renderer {
+    private static final String DAYS = "MTWRFSU";
+    private static final String[] DAY_NAMES = {"一", "二", "三", "四", "五", "六", "日"};
+    private static final String[] PERIODS = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "A", "B", "C", "D"};
+    // 跟網站課表的 c0～c7 顏色一樣
+    private static final int[] COLORS = {
+            0xFF0B5D63, 0xFF2F5FB3, 0xFF7A3E8E, 0xFFB4532A,
+            0xFF5F7A1E, 0xFF3D4F63, 0xFFB03A5B, 0xFF9A6B00};
+
+    private final float d; // 1dp 幾個像素
+    private final boolean dark;
+    private final int bg, ink, mute, line, soft, acc;
+
+    Renderer(float density, boolean dark) {
+        this.d = density;
+        this.dark = dark;
+        bg = dark ? 0xFF0D1416 : 0xFFFFFFFF;
+        ink = dark ? 0xFFE7ECEC : 0xFF14161A;
+        mute = dark ? 0xFF9AA6A8 : 0xFF5B636A;
+        line = dark ? 0xFF24302F : 0xFFDFE3E6;
+        soft = dark ? 0xFF142022 : 0xFFF2F5F5;
+        acc = dark ? 0xFF5FC3C9 : 0xFF0B5D63;
+    }
+
+    private static final class Run {
+        String name, room; int color, day, from, len, slot, slots;
+    }
+
+    /** 畫課表。data 為 null 時只畫提示文字 msg。 */
+    Bitmap draw(int wDp, int hDp, JSONObject data, String msg, long fetchedAt) {
+        float scale = Math.min(d, Math.min(1080f / wDp, 1600f / hDp));
+        int W = Math.round(wDp * scale), H = Math.round(hDp * scale);
+        float u = scale; // 這張圖上 1dp 的像素
+        Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(bg);
+        cv.drawRoundRect(new RectF(0, 0, W, H), 16 * u, 16 * u, p);
+
+        TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+
+        if (data == null) {
+            tp.setColor(ink);
+            tp.setTextSize(14 * u);
+            drawCentered(cv, tp, "台科課表", W / 2f, H / 2f - 14 * u, W - 32 * u, 1);
+            tp.setColor(mute);
+            tp.setTextSize(12 * u);
+            drawCentered(cv, tp, msg == null ? "點一下設定暱稱" : msg, W / 2f, H / 2f + 6 * u, W - 32 * u, 4);
+            return bmp;
+        }
+
+        // 整理資料：每門課每天連續的節次合併成一塊
+        List<Run> runs = new ArrayList<>();
+        boolean[] dayUsed = new boolean[7];
+        int maxP = 9; // 至少顯示到第 10 節
+        int[][] count = new int[7][PERIODS.length];
+        JSONArray items = data.optJSONArray("items");
+        if (items == null) items = new JSONArray();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null) continue;
+            boolean[][] on = new boolean[7][PERIODS.length];
+            JSONArray ks = it.optJSONArray("k");
+            if (ks == null) continue;
+            for (int j = 0; j < ks.length(); j++) {
+                String k = ks.optString(j, "");
+                if (k.length() < 2) continue;
+                int di = DAYS.indexOf(k.charAt(0));
+                int pi = indexOf(PERIODS, k.substring(1));
+                if (di < 0 || pi < 0) continue;
+                on[di][pi] = true;
+            }
+            int col = colorOf(it);
+            for (int di = 0; di < 7; di++) {
+                for (int pi = 0; pi < PERIODS.length; pi++) {
+                    if (!on[di][pi]) continue;
+                    int len = 1;
+                    while (pi + len < PERIODS.length && on[di][pi + len]) len++;
+                    Run r = new Run();
+                    r.name = it.optString("n", "");
+                    r.room = it.optString("r", "");
+                    r.color = col; r.day = di; r.from = pi; r.len = len;
+                    runs.add(r);
+                    dayUsed[di] = true;
+                    maxP = Math.max(maxP, pi + len - 1);
+                    for (int q = pi; q < pi + len; q++) count[di][q]++;
+                    pi += len - 1;
+                }
+            }
+        }
+        // 同一格有兩門以上（衝堂）時並排
+        Map<String, Integer> taken = new HashMap<>();
+        for (Run r : runs) {
+            int n = 1;
+            for (int q = r.from; q < r.from + r.len; q++) n = Math.max(n, count[r.day][q]);
+            int slot = 0;
+            while (true) {
+                boolean free = true;
+                for (int q = r.from; q < r.from + r.len; q++)
+                    if (taken.containsKey(r.day + ":" + q + ":" + slot)) { free = false; break; }
+                if (free) break;
+                slot++;
+            }
+            for (int q = r.from; q < r.from + r.len; q++) taken.put(r.day + ":" + q + ":" + slot, 1);
+            r.slot = slot; r.slots = Math.max(n, slot + 1);
+        }
+
+        List<Integer> days = new ArrayList<>();
+        for (int i = 0; i < 5; i++) days.add(i);
+        if (dayUsed[5] || dayUsed[6]) days.add(5);
+        if (dayUsed[6]) days.add(6);
+        int rows = maxP + 1;
+
+        // 版面
+        float pad = 6 * u, top = 20 * u, foot = 14 * u, left = 16 * u;
+        float gx = pad + left, gy = pad + top;
+        float cw = (W - gx - pad) / days.size();
+        float rh = (H - gy - pad - foot) / rows;
+
+        int today = todayIndex();
+
+        // 星期列
+        tp.setTextSize(11 * u);
+        tp.setTextAlign(Paint.Align.CENTER);
+        tp.setFakeBoldText(true);
+        for (int c = 0; c < days.size(); c++) {
+            int di = days.get(c);
+            float cx = gx + cw * c + cw / 2;
+            if (di == today) {
+                p.setColor(acc);
+                cv.drawRoundRect(new RectF(gx + cw * c + 2 * u, pad, gx + cw * (c + 1) - 2 * u, pad + top - 3 * u), 6 * u, 6 * u, p);
+                tp.setColor(dark ? 0xFF04201F : Color.WHITE);
+            } else tp.setColor(mute);
+            cv.drawText(DAY_NAMES[di], cx, pad + top / 2 + 4 * u, tp);
+        }
+        tp.setFakeBoldText(false);
+
+        // 格線、節次
+        tp.setTextSize(Math.min(10 * u, rh * 0.55f));
+        tp.setColor(mute);
+        for (int r = 0; r < rows; r++) {
+            float y = gy + rh * r;
+            if (r >= 10) { p.setColor(soft); cv.drawRect(gx, y, W - pad, y + rh, p); }
+            p.setColor(line);
+            p.setStrokeWidth(Math.max(1, u * 0.6f));
+            cv.drawLine(gx, y, W - pad, y, p);
+            cv.drawText(PERIODS[r], pad + left / 2, y + rh / 2 + tp.getTextSize() / 3, tp);
+        }
+        cv.drawLine(gx, gy + rh * rows, W - pad, gy + rh * rows, p);
+        tp.setTextAlign(Paint.Align.LEFT);
+
+        // 課程方塊
+        TextPaint name = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        name.setColor(Color.WHITE);
+        name.setFakeBoldText(true);
+        name.setTextSize(Math.min(11 * u, Math.max(8 * u, cw / 5.2f)));
+        TextPaint room = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        room.setColor(0xDDFFFFFF);
+        room.setTextSize(name.getTextSize() * 0.85f);
+        for (Run r : runs) {
+            int c = days.indexOf(r.day);
+            if (c < 0 || r.from >= rows) continue;
+            float sw = cw / r.slots;
+            float x0 = gx + cw * c + sw * r.slot + 1.5f * u, x1 = x0 + sw - 3 * u;
+            float y0 = gy + rh * r.from + 1.5f * u, y1 = gy + rh * Math.min(rows, r.from + r.len) - 1.5f * u;
+            p.setColor(r.color);
+            cv.drawRoundRect(new RectF(x0, y0, x1, y1), 4 * u, 4 * u, p);
+            float iw = x1 - x0 - 4 * u, ih = y1 - y0 - 4 * u;
+            if (iw < 4 * u || ih < name.getTextSize()) continue;
+            int roomLines = (!r.room.isEmpty() && ih > name.getTextSize() * 2.4f) ? 1 : 0;
+            float lh = name.getFontSpacing();
+            int nameLines = Math.max(1, (int) ((ih - roomLines * room.getFontSpacing()) / lh));
+            StaticLayout sl = layout(r.name, name, (int) iw, nameLines);
+            cv.save();
+            cv.translate(x0 + 2 * u, y0 + 2 * u);
+            sl.draw(cv);
+            if (roomLines > 0 && sl.getHeight() + room.getFontSpacing() <= ih) {
+                cv.translate(0, sl.getHeight());
+                layout(r.room, room, (int) iw, 1).draw(cv);
+            }
+            cv.restore();
+        }
+
+        // 底部：學期和更新時間
+        tp.setTextSize(9 * u);
+        tp.setColor(mute);
+        String sem = data.optString("sem", "");
+        String when = fetchedAt > 0 ? new SimpleDateFormat("M/d HH:mm", Locale.TAIWAN).format(fetchedAt) + " 更新" : "";
+        String info = (sem.isEmpty() ? "" : sem + " · ") + data.optString("name", "") + (when.isEmpty() ? "" : " · " + when);
+        if (msg != null) info = msg;
+        cv.drawText(TextUtils.ellipsize(info, tp, W - 2 * pad, TextUtils.TruncateAt.END).toString(),
+                pad + 2 * u, H - pad - 3 * u, tp);
+        if (runs.isEmpty()) {
+            tp.setTextSize(12 * u);
+            tp.setColor(mute);
+            drawCentered(cv, tp, "課表是空的，到網站排課後會出現在這裡", W / 2f, gy + rh * rows / 2, W - 40 * u, 3);
+        }
+        return bmp;
+    }
+
+    private static int todayIndex() {
+        int w = Calendar.getInstance().get(Calendar.DAY_OF_WEEK); // 1=日
+        return w == Calendar.SUNDAY ? 6 : w - 2;
+    }
+
+    private static int colorOf(JSONObject it) {
+        Object c = it.opt("c");
+        if (c instanceof String && ((String) c).startsWith("#")) {
+            try { return Color.parseColor((String) c); } catch (Exception ignored) { }
+        }
+        int i = it.optInt("c", 0);
+        return COLORS[Math.floorMod(i, COLORS.length)];
+    }
+
+    private static int indexOf(String[] a, String s) {
+        for (int i = 0; i < a.length; i++) if (a[i].equals(s)) return i;
+        return -1;
+    }
+
+    private static StaticLayout layout(String s, TextPaint tp, int w, int lines) {
+        return StaticLayout.Builder.obtain(s, 0, s.length(), tp, Math.max(1, w))
+                .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END)
+                .setIncludePad(false).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
+    }
+
+    private static void drawCentered(Canvas cv, TextPaint tp, String s, float cx, float y, float w, int lines) {
+        StaticLayout sl = StaticLayout.Builder.obtain(s, 0, s.length(), tp, (int) Math.max(1, w))
+                .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER).build();
+        cv.save();
+        cv.translate(cx - w / 2, y);
+        sl.draw(cv);
+        cv.restore();
+    }
+}

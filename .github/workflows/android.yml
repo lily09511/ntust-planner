@@ -1,0 +1,61 @@
+name: 編譯 Android App
+
+on:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: 準備簽章（Secrets 裡有設定才會用）
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::沒有設定 ANDROID_KEYSTORE_B64，這次用暫時的簽章，之後換正式簽章時要先移除舊版再安裝。"
+          fi
+
+      - name: 編譯 APK
+        working-directory: android
+        env:
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.${{ github.run_number }}"
+        run: |
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/ntust-timetable.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ntust-timetable-apk
+          path: ntust-timetable.apk
+
+      - name: 放到 Releases（main 是正式版，其他分支是測試版）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_NAME" = "main" ]; then TAG=android; TITLE="台科課表 Android App"; PRE=""
+          else TAG=android-test; TITLE="台科課表 Android App（測試版：$GITHUB_REF_NAME）"; PRE="--prerelease"; fi
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" ntust-timetable.apk --target "$GITHUB_SHA" --title "$TITLE" $PRE \
+            --notes "版本 1.${{ github.run_number }}。在 Android 手機下載 ntust-timetable.apk 安裝（要允許安裝未知來源的應用程式）。"
