@@ -24,6 +24,11 @@ final class Store {
 
     String name() { return p.getString("name", ""); }
 
+    /** 小工具字體大小倍數 */
+    float fontScale() { return p.getFloat("fs", 1f); }
+
+    void setFontScale(float v) { p.edit().putFloat("fs", v).apply(); }
+
     void setName(String n) {
         if (n.trim().equals(name())) return;
         p.edit().putString("name", n.trim()).remove("json").remove("error").remove("localAt").apply();

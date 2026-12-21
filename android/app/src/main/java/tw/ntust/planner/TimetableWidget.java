@@ -70,7 +70,7 @@ public class TimetableWidget extends AppWidgetProvider {
         String msg = !named ? "點一下打開 App 排課，排好的課會顯示在這裡"
                 : err != null ? err : st.cached() == null ? "讀取中…" : null;
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget);
-        rv.setImageViewBitmap(R.id.img, new Renderer(density, dark).draw(w, h, named ? st.cached() : null, msg, st.fetchedAt()));
+        rv.setImageViewBitmap(R.id.img, new Renderer(density, dark, st.fontScale()).draw(w, h, named ? st.cached() : null, msg, st.fetchedAt()));
 
         // 點小工具：打開 App 的排課畫面
         Intent click = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

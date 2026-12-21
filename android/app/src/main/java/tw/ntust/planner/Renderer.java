@@ -26,6 +26,9 @@ final class Renderer {
     private static final String DAYS = "MTWRFSU";
     private static final String[] DAY_NAMES = {"一", "二", "三", "四", "五", "六", "日"};
     private static final String[] PERIODS = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "A", "B", "C", "D"};
+    // 表定上課時間（跟網站一樣）
+    private static final String[] TIMES = {"08:10", "09:10", "10:20", "11:20", "12:20", "13:20", "14:20",
+            "15:30", "16:30", "17:30", "18:25", "19:20", "20:15", "21:10"};
     // 跟網站課表的 c0～c7 顏色一樣
     private static final int[] COLORS = {
             0xFF0B5D63, 0xFF2F5FB3, 0xFF7A3E8E, 0xFFB4532A,
@@ -33,10 +36,12 @@ final class Renderer {
 
     private final float d; // 1dp 幾個像素
     private final boolean dark;
+    private final float fs; // 使用者選的字體大小倍數
     private final int bg, ink, mute, line, soft, acc;
 
-    Renderer(float density, boolean dark) {
+    Renderer(float density, boolean dark, float fontScale) {
         this.d = density;
+        this.fs = fontScale;
         this.dark = dark;
         bg = dark ? 0xFF0D1416 : 0xFFFFFFFF;
         ink = dark ? 0xFFE7ECEC : 0xFF14161A;
@@ -139,7 +144,10 @@ final class Renderer {
         int rows = maxP + 1;
 
         // 版面
-        float pad = 6 * u, top = 20 * u, foot = 14 * u, left = 16 * u;
+        float pad = 6 * u, top = 20 * u * Math.max(1f, fs * 0.9f), foot = 14 * u * Math.max(1f, fs * 0.9f);
+        TextPaint tm = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        tm.setTextSize(7.5f * u * fs);
+        float left = Math.max(16 * u * fs, tm.measureText("00:00") + 4 * u);
         float gx = pad + left, gy = pad + top;
         float cw = (W - gx - pad) / days.size();
         float rh = (H - gy - pad - foot) / rows;
@@ -147,7 +155,7 @@ final class Renderer {
         int today = todayIndex();
 
         // 星期列
-        tp.setTextSize(11 * u);
+        tp.setTextSize(11 * u * fs);
         tp.setTextAlign(Paint.Align.CENTER);
         tp.setFakeBoldText(true);
         for (int c = 0; c < days.size(); c++) {
@@ -163,7 +171,10 @@ final class Renderer {
         tp.setFakeBoldText(false);
 
         // 格線、節次
-        tp.setTextSize(Math.min(10 * u, rh * 0.55f));
+        tp.setTextSize(Math.min(10 * u * fs, rh * 0.5f));
+        tm.setColor(mute);
+        tm.setTextAlign(Paint.Align.CENTER);
+        boolean showTime = rh >= tp.getTextSize() + tm.getTextSize() + 2 * u; // 格子夠高才放時間
         tp.setColor(mute);
         for (int r = 0; r < rows; r++) {
             float y = gy + rh * r;
@@ -171,7 +182,14 @@ final class Renderer {
             p.setColor(line);
             p.setStrokeWidth(Math.max(1, u * 0.6f));
             cv.drawLine(gx, y, W - pad, y, p);
-            cv.drawText(PERIODS[r], pad + left / 2, y + rh / 2 + tp.getTextSize() / 3, tp);
+            if (showTime) {
+                float h2 = tp.getTextSize() + tm.getTextSize() + u;
+                float y0 = y + (rh - h2) / 2;
+                cv.drawText(PERIODS[r], pad + left / 2, y0 + tp.getTextSize() * 0.85f, tp);
+                cv.drawText(TIMES[r], pad + left / 2, y0 + h2 - tm.getTextSize() * 0.15f, tm);
+            } else {
+                cv.drawText(PERIODS[r], pad + left / 2, y + rh / 2 + tp.getTextSize() / 3, tp);
+            }
         }
         cv.drawLine(gx, gy + rh * rows, W - pad, gy + rh * rows, p);
         tp.setTextAlign(Paint.Align.LEFT);
@@ -180,7 +198,7 @@ final class Renderer {
         TextPaint name = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         name.setColor(Color.WHITE);
         name.setFakeBoldText(true);
-        name.setTextSize(Math.min(11 * u, Math.max(8 * u, cw / 5.2f)));
+        name.setTextSize(Math.min(11 * u * fs, Math.max(7 * u, cw / 4f)));
         TextPaint room = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         room.setColor(0xDDFFFFFF);
         room.setTextSize(name.getTextSize() * 0.85f);
@@ -209,7 +227,7 @@ final class Renderer {
         }
 
         // 底部：學期和更新時間
-        tp.setTextSize(9 * u);
+        tp.setTextSize(9 * u * Math.min(fs, 1.2f));
         tp.setColor(mute);
         String sem = data.optString("sem", "");
         String when = fetchedAt > 0 ? new SimpleDateFormat("M/d HH:mm", Locale.TAIWAN).format(fetchedAt) + " 更新" : "";

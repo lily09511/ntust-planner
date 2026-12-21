@@ -16,6 +16,8 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -58,6 +60,28 @@ public class SettingsActivity extends Activity {
 
         col.addView(button("儲存並讀取", v -> save()));
         col.addView(button("加到桌面", v -> pin()));
+
+        col.addView(gap());
+        col.addView(text("小工具字體大小", 16));
+        String[] labels = {"小", "標準", "大", "特大"};
+        float[] scales = {0.85f, 1f, 1.2f, 1.4f};
+        RadioGroup rg = new RadioGroup(this);
+        rg.setOrientation(RadioGroup.HORIZONTAL);
+        for (int i = 0; i < labels.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(labels[i]);
+            rb.setId(1000 + i);
+            rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            rb.setPadding(0, 0, dp(16), 0);
+            rg.addView(rb);
+            if (Math.abs(store.fontScale() - scales[i]) < 0.01f) rb.setChecked(true);
+        }
+        rg.setOnCheckedChangeListener((g, id) -> {
+            store.setFontScale(scales[id - 1000]);
+            TimetableWidget.renderAll(this);
+            status.setText("✓ 小工具字體改成「" + labels[id - 1000] + "」");
+        });
+        col.addView(rg);
         col.addView(button("回到排課畫面", v -> finish()));
 
         status = text("", 14);
