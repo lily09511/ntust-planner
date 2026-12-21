@@ -90,7 +90,10 @@ final class Renderer {
                 String k = ks.optString(j, "");
                 if (k.length() < 2) continue;
                 int di = DAYS.indexOf(k.charAt(0));
-                int pi = indexOf(PERIODS, k.substring(1));
+                // 網站送來的是「星期字母＋節次索引」：0 = 第 1 節……9 = 第 10 節，10～13 = A～D
+                int pi;
+                try { pi = Integer.parseInt(k.substring(1)); } catch (NumberFormatException e) { pi = indexOf(PERIODS, k.substring(1)); }
+                if (pi >= PERIODS.length) pi = -1;
                 if (di < 0 || pi < 0) continue;
                 on[di][pi] = true;
             }

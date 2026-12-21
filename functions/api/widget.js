@@ -14,7 +14,7 @@ export async function onRequestGet({ request, env }) {
   if (!d.widget) return json({ error: "這個帳號沒有開放小工具讀取" }, 403);
   const items = (Array.isArray(d.tt) ? d.tt : []).slice(0, 60).map(x => ({
     n: String(x[0] || "").slice(0, 40), r: String(x[1] || "").slice(0, 40),
-    k: (Array.isArray(x[2]) ? x[2] : []).filter(k => /^[MTWRFSU](\d{1,2}|[A-D])$/.test(k)).slice(0, 30), c: +x[3] || 0,
+    k: (Array.isArray(x[2]) ? x[2] : []).filter(k => /^[MTWRFSU]\d{1,2}$/.test(k)).slice(0, 30), c: +x[3] || 0,
   }));
   return json({ name: u.name, sem: String(d.ttSem || ""), items, updated: u.updated || 0 });
 }
