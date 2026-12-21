@@ -1464,7 +1464,7 @@ function catMood(now){const c=catS();if(c.can&&now-(c.at||0)<3*36e5)return 5;if(
   const open=allTodos().filter(x=>!x.done);if(!open.length)return 0;const ms=Math.min(...open.map(x=>x.due))-now;
   return ms<0?3:ms<864e5?2:ms<3*864e5?1:0}
 const CATTXT=['吃飽飽，心情很好','有點餓了，3 天內有東西要交','好餓！明天前有東西要交','餓扁了…有東西已經過期','好吃！謝謝你','罐頭！超開心，最愛你了'];
-function catSvg(m){const n=['walk','beg','panic','faint',catS().can?'can':'eat','joy'][m]||'walk';
+function catSvg(m){const n=['walk2','beg','panic','faint',catS().can?'can':'eat','joy'][m]||'walk';
   return`<div class="cimg m${m}"><img alt="" src="${CATIMG(n)}">${m===2?'<b class="cb2">!!</b>':m===5?'<b class="cb5">♥</b>':''}</div>`}
 function catRender(now){const c=catS(),m=catMood(now),food=Object.values(c.rw).filter(v=>!v.fed),fi=food.filter(v=>v.t==='fish').length,ca=food.filter(v=>v.t==='can').length;
   $('#catBox').innerHTML=`${catSvg(m)}<div><div class="cs">${CATTXT[m]}</div><div class="cn">做完一項待辦得到一條魚乾，提前 3 天以上做完得到罐頭。已經餵了 ${c.n||0} 次。</div>
@@ -1509,7 +1509,7 @@ $('#tv').addEventListener('change',e=>{const c=e.target.closest('[data-tdone]');
   if(id.startsWith('m:')){S.todoDone={...(S.todoDone||{}),[id]:c.checked}}else S.todos=(S.todos||[]).map(x=>x.id===id?{...x,done:c.checked}:x);save();tdRender()});
 window.ntustMoodleUpdated=()=>{if(!$('#tv').hidden)tdRender()};
 
-/* ---------- 桌寵貓咪：在畫面上走動、睡覺、追點擊、可以拎起來、點牠摸摸；按房子回窩（圖在 /cat/） ---------- */
+/* ---------- 桌寵貓咪：在導覽列上方左右走動、睡覺、追點擊、可以拎起來、點牠摸摸；按房子回窩（圖在 /cat/） ---------- */
 const CATIMG=n=>`/cat/${n}.webp`;
 (()=>{
   const st=document.createElement('style');st.textContent=`
@@ -1528,15 +1528,15 @@ const CATIMG=n=>`/cat/${n}.webp`;
 @keyframes pH{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}@keyframes pZ{50%{transform:scaleY(.96)}}@keyframes pJ{50%{transform:translateY(-12px)}}
 @keyframes pZZ{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(8px,-14px)}}
 @keyframes pHt{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-16px)}}
-#petHouse{position:fixed;right:12px;bottom:72px;z-index:79;width:52px;height:52px;border-radius:16px;border:1px solid var(--line);background:var(--bg);box-shadow:0 2px 10px #0002;display:grid;place-items:center;padding:0}
+#petHouse{position:fixed;right:12px;bottom:72px;z-index:81;width:52px;height:52px;border-radius:16px;border:1px solid var(--line);background:var(--bg);box-shadow:0 2px 10px #0002;display:grid;place-items:center;padding:0}
 body:not(.inapp) #petHouse{bottom:16px}
 #petHouse svg{width:40px;height:40px;overflow:visible}
 #petHouse img{display:none;position:absolute;width:30px;left:11px;bottom:6px}#petHouse.home img{display:block}
 @media (prefers-reduced-motion:reduce){#pet *,#petHouse *{animation:none!important}}`;
   document.head.appendChild(st);
-  ['beg','walk','run','sleep','eat','joy','chase','held','can','panic','faint','angry','cry'].forEach(n=>{const i=new Image();i.src=CATIMG(n)}); // 先載好，換動作不會閃
+  ['beg','walk','walk2','sit','sniff','run','sleep','eat','joy','chase','held','can','panic','faint','angry','cry'].forEach(n=>{const i=new Image();i.src=CATIMG(n)}); // 先載好，換動作不會閃
   const el=document.createElement('div');el.id='pet';el.setAttribute('role','img');el.setAttribute('aria-label','貓咪');
-  el.innerHTML=`<div class="pi"><img alt="" src="${CATIMG('walk')}"></div><svg class="fx" viewBox="0 0 100 92">
+  el.innerHTML=`<div class="pi"><img alt="" src="${CATIMG('sit')}"></div><svg class="fx" viewBox="0 0 100 92">
     <g class="zz"><text x="70" y="20" font-size="14" font-weight="700" fill="#8aa6d6">z</text><text x="80" y="10" font-size="11" font-weight="700" fill="#8aa6d6" style="animation-delay:1.2s">z</text></g>
     <g class="ht"><path d="M80 14c-3-4-9-1-6 3l6 5 6-5c3-4-3-7-6-3z" fill="#f2849a"/><path d="M18 20c-3-4-9-1-6 3l6 5 6-5c3-4-3-7-6-3z" fill="#f2849a" style="animation-delay:.4s"/></g>
     <text class="bang" x="78" y="22" font-size="20" font-weight="800" fill="#e5484d">!</text></svg>`;
@@ -1544,19 +1544,23 @@ body:not(.inapp) #petHouse{bottom:16px}
   const hs=document.createElement('button');hs.id='petHouse';hs.type='button';
   hs.innerHTML=`<svg viewBox="0 0 40 40"><path d="M6 19L20 7l14 12v15H6z" fill="#e9b98a" stroke="#a8724a" stroke-width="2" stroke-linejoin="round"/><path d="M3 20L20 5l17 15" stroke="#c0503a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 34v-9a6 6 0 0112 0v9z" fill="#6b4a33"/></svg><img alt="" src="${CATIMG('sleep')}">`;
   document.body.append(el,hs);
-  const P={x:innerWidth-120,y:innerHeight-200,tx:0,ty:0,mode:'idle',until:0,dir:-1,joyUntil:0,eatUntil:0,angryUntil:0,canEat:false,last:performance.now()};
+  const P={x:innerWidth-120,y:0,vy:0,idleKey:'sit',tx:0,ty:0,mode:'idle',until:0,dir:-1,joyUntil:0,eatUntil:0,angryUntil:0,canEat:false,last:performance.now()};
   const navH=()=>document.body.classList.contains('inapp')?62:0;
-  const clamp=()=>{P.x=Math.max(-6,Math.min(innerWidth-94,P.x));P.y=Math.max(30,Math.min(innerHeight-navH()-92,P.y))};
+  // 地面＝導覽列上緣（電腦版是畫面底部）
+  const ground=()=>innerHeight-navH()-90;
+  const clamp=()=>{P.x=Math.max(-6,Math.min(innerWidth-94,P.x));P.y=Math.max(30,Math.min(ground(),P.y))};
+  P.y=ground();
   let hg=0,hgAt=0;const mood=()=>{const t=Date.now();if(t-hgAt>5000){hgAt=t;try{hg=catMood(t)}catch(e){hg=0}}return hg};
   const isHome=()=>!!S.petHome,shown=()=>!$('#app').hidden&&!!S.profile;
-  function pick(){P.tx=Math.random()*(innerWidth-100);P.ty=60+Math.random()*Math.max(40,innerHeight-navH()-160);P.mode='walk'}
+  function pick(){P.tx=Math.random()*(innerWidth-100);P.ty=ground();P.mode='walk'}
+  function idle(now,ms){P.mode='idle';P.until=now+ms;P.idleKey=Math.random()<.3?'sniff':'sit'}
   // 每個動作用哪張圖、圖裡的貓面向哪邊（-1 左、1 右、0 不用翻）
-  const SPR={walk:['walk',-1],run:['run',1],chase:['chase',-1],sleep:['sleep',0],held:['held',0],beg:['beg',0],panic:['panic',0],faint:['faint',-1],cry:['cry',0],angry:['angry',-1],joy:['joy',0],eat:['eat',0],can:['can',0],idle:['walk',-1]};
+  const SPR={sit:['sit',1],sniff:['sniff',-1],walk:['walk2',-1],run:['run',1],chase:['chase',-1],sleep:['sleep',0],held:['held',0],beg:['beg',0],panic:['panic',0],faint:['faint',-1],cry:['cry',0],angry:['angry',-1],joy:['joy',0],eat:['eat',0],can:['can',0],idle:['walk',-1]};
   function setCls(){const now=performance.now(),m=P.mode,md=mood(),hungry=md===2||md===3;
     const eat=now<P.eatUntil,angry=now<P.angryUntil,joy=!eat&&!angry&&(now<P.joyUntil||(m==='idle'&&md===5));
     // 心情：1 有點餓→討摸、2 快截止→緊張、3 過期→餓昏（摸牠會哭）
     const key=eat?(P.canEat?'can':'eat'):angry?'angry':joy?(md===3?'cry':'joy'):m==='held'?'held':m==='sleep'?'sleep'
-      :m==='chase'?(hungry?'run':'chase'):m==='walk'?(hungry?'run':'walk'):md===3?'faint':md===2?'panic':md===1?'beg':'idle';
+      :m==='chase'?(hungry?'run':'chase'):m==='walk'?(hungry?'run':'walk'):md===3?'faint':md===2?'panic':md===1?'beg':md===5?'joy':P.idleKey;
     const [n,face]=SPR[key];const src=CATIMG(n);if(!img.src.endsWith(src))img.src=src;
     img.style.transform=face&&face!==P.dir?'scaleX(-1)':'';
     el.className=(m==='walk'?'walk':m==='chase'?'run':m==='held'?'held':m==='sleep'?'sleep':'')+((joy&&md!==3)||eat?' joy':'')+(hungry&&!angry?' hungry':'')}
@@ -1565,9 +1569,10 @@ body:not(.inapp) #petHouse{bottom:16px}
     hs.setAttribute('aria-label',h?'讓貓咪出來玩':'讓貓咪回窩睡覺');hs.title=hs.getAttribute('aria-label')}
   let cls=0;
   function tick(now){const dt=Math.min(.05,(now-P.last)/1000);P.last=now;syncVis();
-    if(!el.hidden&&P.mode!=='held'){const md=mood(),hungry=md===2||md===3;
+    if(!el.hidden&&P.mode==='fall'){P.vy+=2200*dt;P.y+=P.vy*dt;if(P.y>=ground()){P.y=ground();P.vy=0;idle(now,1800);setCls()}draw()}
+    else if(!el.hidden&&P.mode!=='held'){const md=mood(),hungry=md===2||md===3;P.ty=ground();
       if(P.mode==='walk'||P.mode==='chase'){const sp=(P.mode==='chase'?170:hungry?75:42),dx=P.tx-P.x,dy=P.ty-P.y,d=Math.hypot(dx,dy);
-        if(d<3){P.until=now+(P.mode==='chase'?1500:2000+Math.random()*3500);P.mode='idle'}
+        if(d<3){idle(now,P.mode==='chase'?1500:2000+Math.random()*3500)}
         else{const k=Math.min(1,sp*dt/d);P.x+=dx*k;P.y+=dy*k;if(Math.abs(dx)>1)P.dir=dx>0?1:-1}}
       else if(P.mode==='idle'&&now>P.until){if(md===3&&Math.random()<.7){P.until=now+6000}else if(Math.random()<(hungry?.12:.35)){P.mode='sleep';P.until=now+12000+Math.random()*20000}else pick()}
       else if(P.mode==='sleep'&&now>P.until)pick();
@@ -1575,19 +1580,20 @@ body:not(.inapp) #petHouse{bottom:16px}
     if(++cls%6===0)setCls();
     requestAnimationFrame(tick)}
   document.addEventListener('pointerdown',e=>{if(el.hidden||P.mode==='held'||P.mode==='sleep'||el.contains(e.target)||hs.contains(e.target))return;
-    P.tx=e.clientX-50;P.ty=e.clientY-80;P.mode='chase'},{capture:true,passive:true});
+    P.tx=e.clientX-50;P.ty=ground();P.mode='chase'},{capture:true,passive:true});
   let down=null;
   el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();el.setPointerCapture(e.pointerId);down={x:e.clientX,y:e.clientY,ox:e.clientX-P.x,oy:e.clientY-P.y,moved:false}});
   el.addEventListener('pointermove',e=>{if(!down)return;if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){down.moved=true;P.mode='held';setCls()}
     if(down.moved){P.x=e.clientX-down.ox;P.y=e.clientY-down.oy;clamp();draw()}});
   const up=()=>{if(!down)return;const d=down;down=null;const now=performance.now();
-    if(!d.moved){if(P.mode==='sleep')P.angryUntil=now+2500;else P.joyUntil=now+2200}P.mode='idle';P.until=now+2500;setCls()};
+    if(d.moved){P.mode=P.y<ground()-2?'fall':'idle';P.vy=0;P.until=now+1500;setCls();return}
+    if(P.mode==='sleep')P.angryUntil=now+2500;else P.joyUntil=now+2200;idle(now,2500);if(P.y<ground()-2)P.mode='fall';setCls()};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
   el.addEventListener('click',e=>e.stopPropagation());
-  hs.addEventListener('click',()=>{S.petHome=!S.petHome;save();if(!S.petHome){P.x=innerWidth-120;P.y=innerHeight-navH()-150;P.mode='idle';P.until=performance.now()+1200;P.dir=-1}syncVis();setCls()});
-  addEventListener('resize',()=>{clamp();draw()});
+  hs.addEventListener('click',()=>{S.petHome=!S.petHome;save();if(!S.petHome){P.x=innerWidth-120;P.y=ground();idle(performance.now(),1200);P.dir=-1}syncVis();setCls()});
+  addEventListener('resize',()=>{if(P.mode!=='held')P.y=ground();clamp();draw()});
   // 餵食：吃 4 秒，然後開心
-  window.addEventListener('catfed',()=>{const now=performance.now();P.canEat=!!S.cat?.can;P.eatUntil=now+4000;P.joyUntil=now+7000;P.mode='idle';P.until=now+7000;hgAt=0;setCls()});
+  window.addEventListener('catfed',()=>{const now=performance.now();P.canEat=!!S.cat?.can;P.eatUntil=now+4000;P.joyUntil=now+7000;if(P.mode!=='held'&&P.mode!=='fall')idle(now,7000);hgAt=0;setCls()});
   syncVis();draw();setCls();requestAnimationFrame(tick);
 })();
 

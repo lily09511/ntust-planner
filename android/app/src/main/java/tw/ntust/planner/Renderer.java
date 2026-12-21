@@ -346,7 +346,7 @@ final class Renderer {
     /** 畫小貓咪，s 是邊長；心情見 Todos.catMood */
     /** 小工具的貓咪圖（res/drawable-nodpi/cat_*.png），由 TimetableWidget 設定 */
     static android.content.res.Resources res;
-    private static final int[] CAT_IMG = {R.drawable.cat_walk, R.drawable.cat_beg, R.drawable.cat_panic, R.drawable.cat_faint, R.drawable.cat_eat, R.drawable.cat_joy};
+    private static final int[] CAT_IMG = {R.drawable.cat_walk2, R.drawable.cat_beg, R.drawable.cat_panic, R.drawable.cat_faint, R.drawable.cat_eat, R.drawable.cat_joy};
 
     private static void drawCat(Canvas cv, float x, float y, float s, int mood) {
         if (res != null) {
