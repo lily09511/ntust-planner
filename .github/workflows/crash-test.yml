@@ -27,7 +27,8 @@ jobs:
             adb install -r app.apk
             adb logcat -c
             adb shell am start -n tw.ntust.planner/.MainActivity
-            sleep 40
+            sleep 45
+            adb shell pidof tw.ntust.planner && echo APP_ALIVE || echo APP_DEAD
             adb logcat -d -b crash > crash.txt || true
             adb logcat -d | grep -E "AndroidRuntime|FATAL|tw.ntust" > app.txt || true
             echo ==== crash; cat crash.txt; echo ==== app; tail -n 80 app.txt
