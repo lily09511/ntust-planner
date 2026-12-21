@@ -187,6 +187,8 @@ aside{overflow-y:auto}
 #semBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 8px}
 #semBar select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:15px}
 #semBar .past{color:var(--warn);font-size:14px}
+body.viewpast .wrap{grid-template-columns:1fr}body.viewpast #msg.bad{display:none}body.viewpast aside,body.viewpast #todo,body.viewpast #app header .stat{display:none}
+.tblk{cursor:pointer}
 .blk.bad{outline:2px dashed var(--bad);outline-offset:-2px}
 .blk.lift{opacity:.3}
 .c1{--c:#2f5fb3}.c2{--c:#7a3e8e}.c3{--c:#b4532a}.c4{--c:#5f7a1e}.c5{--c:#3d4f63}.c6{--c:#b03a5b}.c7{--c:#9a6b00}
@@ -559,7 +561,7 @@ function conflicts(){const m=occ(),bad=new Set(),pairs=[];Object.entries(m).forE
 
 function say(t,bad){const m=$('#msg');m.textContent=t;m.classList.toggle('bad',!!bad)}
 function toggle(id,force){
-  VIEW=null;
+  if(VIEW){VIEW=null;S.view=null}
   const on=S.picked.includes(id),want=force??!on,c=C[id];
   if(want&&!on){
     const same=S.picked.filter(x=>C[x].name===c.name&&x!==id);
@@ -641,7 +643,7 @@ function renderStats(){
   const geN=S.picked.filter(id=>C[id]?.dim&&!C[id].custom).length;
   $('#todo').innerHTML=(todo.length?'<span class="note">還沒排：</span>'+todo.join(''):'')+(geN>3?`<span class="gewarn">通識排了 ${geN} 門：初選時四技一次最多只能選 3 門，多的要等加退選再加。</span>`:'');
   const R=calc();$('#sGradWrap').hidden=!R.cfg;if(R.cfg)$('#sGrad').textContent=Math.max(0,R.cfg.total-R.counted-R.countedPl);
-  $('#who').textContent=`${p.nick?p.nick+' · ':''}${SEMTXT(DATA.sem)} · ${p.sys} ${DEPTNAME[p.dept]} ${p.grade} 年級${p.cls?p.cls+'班':''}${p.mdept?' · '+p.mtype+' '+DEPTNAME[p.mdept]:''}`;
+  $('#who').textContent=`${p.nick?p.nick+' · ':''}${SEMTXT(VIEW||DATA.sem)} · ${p.sys} ${DEPTNAME[p.dept]} ${p.grade} 年級${p.cls?p.cls+'班':''}${p.mdept?' · '+p.mtype+' '+DEPTNAME[p.mdept]:''}`;
 }
 function render(){renderSide();renderGrid();renderStats();if(!$('#tfPanel').hidden)renderTf()}
 
@@ -680,7 +682,7 @@ function showSetup(){
   if(p){$('#sys').value=p.sys;fillSetup();$('#dept').value=p.dept;fillGrade();$('#grade').value=p.grade;fillCls();$('#cls').value=p.cls;$('#mtype').value=p.mtype||'';fillMinor();if(p.mdept)$('#mdept').value=p.mdept;$('#nick').value=p.nick||''}
   else{fillSetup();fillMinor()}
 }
-function enter(){$('#setup').hidden=true;$('#app').hidden=false;render()}
+function enter(){$('#setup').hidden=true;$('#app').hidden=false;VIEW=S.view||null;if(VIEW)loadPast(VIEW).then(render);render()}
 $('#setupForm').addEventListener('submit',e=>{
   e.preventDefault();
   const d=findEdu($('#sys').value,$('#dept').value);if(!d)return;
@@ -1195,8 +1197,8 @@ try{ACC=JSON.parse(localStorage.getItem(AKEY)||'null')}catch(e){}
 const aSaveAcc=()=>{try{ACC?localStorage.setItem(AKEY,JSON.stringify(ACC)):localStorage.removeItem(AKEY)}catch(e){}};
 const aApi=(path,opt={})=>fetch('/api/account/'+path,{...opt,headers:{'Content-Type':'application/json',...(ACC?{Authorization:'Bearer '+ACC.token}:{})}}).then(async r=>{let j={};try{j=await r.json()}catch(e){}if(r.status===401&&path==='data'){ACC=null;aSaveAcc();aBtn()}if(!r.ok)throw new Error(j.error||('連線失敗（'+r.status+'）'));return j});
 /* 給手機桌面小工具的課表摘要：[課名, 教室, 時段, 顏色] */
-const ttOf=()=>S.picked.map(id=>C[id]).filter(c=>c&&c.sl.length).map(c=>[c.name,c.room||'',c.sl.map(s=>s.k),c.col]);
-const aData=()=>{const {profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,hist,engTest,custom,widget}=S;return{profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,engTest,custom,widget:!!widget,...(widget&&DATA?{tt:ttOf(),ttSem:DATA.sem}:{}),...(histSync?{hist}:{})}};
+const ttOf=()=>VIEW?viewItems(VIEW).filter(c=>c.sl.length).map(c=>[c.name,c.room||'',c.sl.map(s=>s.k),c.col]):S.picked.map(id=>C[id]).filter(c=>c&&c.sl.length).map(c=>[c.name,c.room||'',c.sl.map(s=>s.k),c.col]);
+const aData=()=>{const {terms,view,profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,hist,engTest,custom,widget}=S;return{terms,view,profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,engTest,custom,widget:!!widget,...(widget&&DATA?{tt:ttOf(),ttSem:VIEW||DATA.sem}:{}),...(histSync?{hist}:{})}};
 function aBtn(){$('#btnAcct').textContent=ACC?ACC.name+'（已登入）':'登入'}
 function aQueue(){if(!ACC||aApplying)return;clearTimeout(aTimer);aTimer=setTimeout(aPush,1500)}
 function aPush(){if(!ACC)return;const body=JSON.stringify({data:aData()});if(body===aLast)return;
@@ -1205,7 +1207,7 @@ function aPush(){if(!ACC)return;const body=JSON.stringify({data:aData()});if(bod
 function aApply(d){
   if(!d||!d.profile)return false;
   aApplying=true;
-  S={...S,...d,picked:d.picked||[],hist:d.hist||S.hist,custom:d.custom||S.custom||[]};cApply();
+  S={...S,...d,picked:d.picked||[],hist:d.hist||S.hist,custom:d.custom||S.custom||[]};cApply();VIEW=S.view||null;if(VIEW)loadPast(VIEW).then(()=>{if(!$('#app').hidden)render()});
   if(DATA&&findEdu(S.profile.sys,S.profile.dept))myClass();
   S.picked=S.picked.filter(id=>C[id]);
   save();aApplying=false;
@@ -1257,35 +1259,84 @@ H?.ready?H.ready(start):start(H?.data??{});
 
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))$('#btnApk').remove();
 
-/* ---------- 切換學期：看以前學期的課表（從修課紀錄來，唯讀） ---------- */
-function pastSems(){return[...new Set((S.hist||[]).map(r=>r.sem).filter(x=>/^\d{4}$/.test(x)&&x!==DATA?.sem))].sort().reverse()}
+/* ---------- 切換學期 ----------
+   以前的學期從修課紀錄來，只能看；正在上的學期（排課學期的前一個，例如排 115-2 時的 115-1）
+   第一次打開時從修課紀錄帶入，之後可以自己改時間、教室，也能加自訂行程。選的學期會記住，桌面小工具也跟著顯示。 */
+const prevSem=x=>x.endsWith('2')?x.slice(0,3)+'1':String(+x.slice(0,3)-1)+'2';
+const ongoing=()=>DATA?prevSem(DATA.sem):'';
+function pastSems(){const set=new Set((S.hist||[]).map(r=>r.sem).filter(x=>/^\d{4}$/.test(x)&&x!==DATA?.sem));if(ongoing())set.add(ongoing());return[...set].sort().reverse()}
 function loadPast(sem){if(PAST[sem])return Promise.resolve(PAST[sem]);return fetch('past/'+sem+'.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(d=>PAST[sem]=d)}
+const toSl=keys=>(keys||[]).map(k=>({di:ALLD.indexOf(k[0]),pi:+k.slice(1),k})).filter(t=>t.di>=0&&t.pi>=0&&t.pi<PER.length);
+const hcol=t=>{let h=0;for(const ch of t||'')h=(h*31+ch.charCodeAt(0))>>>0;return h%8};
+/* 修課紀錄 + 那學期的上課時間 → 課表項目 */
+function histItems(sem){const d=PAST[sem]||{};return(S.hist||[]).filter(r=>r.sem===sem).map(r=>{const x=d[r.no]||[];
+  const keys=(x[2]||[]).map(n=>{const di=ALLD.indexOf(n[0]),pi=PER.findIndex(p=>p[0]===n.slice(1));return di>=0&&pi>=0?ALLD[di]+pi:''}).filter(Boolean);
+  return{no:r.no,name:r.name||x[0]||r.no,teacher:x[1]||'',room:(x[3]||'').split('、')[0],keys:[...new Set(keys)],col:hcol(r.no||r.name),cr:+r.cr||0,grade:r.grade||''}})}
+const editable=sem=>sem===ongoing();
+function termOf(sem){S.terms??={};if(!S.terms[sem]&&!PAST[sem])return{items:histItems(sem).map((x,i)=>({...x,id:'tmp'+i}))};if(!S.terms[sem]){S.terms[sem]={items:histItems(sem).map((x,i)=>({...x,id:'h'+i+Date.now().toString(36)}))};save()}return S.terms[sem]}
+/* 目前選的學期要顯示的項目 */
+function viewItems(sem){const raw=editable(sem)?termOf(sem).items:histItems(sem);return raw.map(x=>({...x,sl:toSl(x.keys)}))}
 function renderSemBar(){
   const ss=pastSems(),el=$('#semBar');if(!el)return;
-  if(VIEW&&!ss.includes(VIEW))VIEW=null;
+  if(VIEW&&!ss.includes(VIEW)){VIEW=null;S.view=null}
+  document.body.classList.toggle('viewpast',!!VIEW);
   if(!ss.length){el.hidden=true;return}
   el.hidden=false;
-  const rows=VIEW?(S.hist||[]).filter(r=>r.sem===VIEW):[];
-  el.innerHTML=`<label>學期 <select id="semSel"><option value="">${SEMTXT(DATA.sem)}（排課中）</option>${ss.map(x=>`<option value="${x}"${VIEW===x?' selected':''}>${SEMTXT(x)}</option>`).join('')}</select></label>`+
-    (VIEW?`<span class="past">${SEMTXT(VIEW)} 的課表（從修課紀錄，只能看不能改）· ${rows.length} 門 ${rows.reduce((a,r)=>a+(+r.cr||0),0)} 學分</span>`:'');
+  const it=VIEW?viewItems(VIEW):[],cr=it.reduce((a,x)=>a+(+x.cr||0),0),ed=VIEW&&editable(VIEW);
+  el.innerHTML=`<label>學期 <select id="semSel"><option value="">${SEMTXT(DATA.sem)}（排課中）</option>${ss.map(x=>`<option value="${x}"${VIEW===x?' selected':''}>${SEMTXT(x)}${editable(x)?'（進行中）':''}</option>`).join('')}</select></label>`+
+    (!VIEW?'':ed?`<span class="past">${SEMTXT(VIEW)} 進行中 · ${it.length} 項 ${cr} 學分 · 點課程可以修改</span><button class="ghostbtn" id="tNew">＋ 新增課程或行程</button><button class="ghostbtn" id="tReseed">從修課紀錄重新帶入</button>`
+      :`<span class="past">${SEMTXT(VIEW)} 的課表（從修課紀錄，只能看不能改）· ${it.length} 門 ${cr} 學分</span>`);
 }
-document.addEventListener('change',e=>{if(e.target.id!=='semSel')return;VIEW=e.target.value||null;(VIEW?loadPast(VIEW):Promise.resolve()).then(renderGrid)});
+function setView(v){VIEW=v||null;S.view=VIEW;save();(VIEW?loadPast(VIEW):Promise.resolve()).then(()=>{render()})}
+document.addEventListener('change',e=>{if(e.target.id==='semSel')setView(e.target.value)});
+document.addEventListener('click',e=>{
+  if(e.target.id==='tNew')tEdit(null);
+  if(e.target.id==='tReseed'&&confirm(`用修課紀錄重新帶入 ${SEMTXT(VIEW)} 的課表？你在這學期改過的時間、加的行程都會清掉。`)){delete S.terms[VIEW];termOf(VIEW);render();say('已從修課紀錄重新帶入')}
+  const b=e.target.closest('.tblk');if(b&&VIEW&&editable(VIEW))tEdit(b.dataset.tid);
+});
 function renderPast(){
-  const g=$('#grid'),d=PAST[VIEW]||{},rows=(S.hist||[]).filter(r=>r.sem===VIEW);
-  const cs=rows.map(r=>{const x=d[r.no]||[];
-    const sl=(x[2]||[]).map(n=>({di:ALLD.indexOf(n[0]),pi:PER.findIndex(p=>p[0]===n.slice(1))})).filter(t=>t.di>=0&&t.pi>=0).map(t=>({...t,k:ALLD[t.di]+t.pi}));
-    let h=0;for(const ch of(r.no||r.name||''))h=(h*31+ch.charCodeAt(0))>>>0;
-    return{name:r.name||x[0]||r.no,teacher:x[1]||'',room:x[3]||'',sl,col:h%8,cr:r.cr,grade:r.grade||''}});
+  if(!PAST[VIEW]){loadPast(VIEW).then(()=>{if(VIEW)render()});}
+  const g=$('#grid'),ed=editable(VIEW),cs=viewItems(VIEW);
   const nd=cs.some(c=>c.sl.some(t=>t.di===6))?7:6;
   g.style.gridTemplateColumns=`62px repeat(${nd},minmax(84px,1fr))`;
   let h='<div class="hd" style="grid-row:1;grid-column:1">節</div>'+ALLN.slice(0,nd).map((x,i)=>`<div class="hd" style="grid-row:1;grid-column:${i+2}">週${x}</div>`).join('');
   PER.forEach((p,pi)=>{h+=`<div class="pl" style="grid-row:${pi+2}"><b>${p[0]}</b><small>${p[1]}</small></div>`+ALLD.slice(0,nd).map((x,di)=>`<div class="cell" style="grid-row:${pi+2};grid-column:${di+2}"></div>`).join('')});
   const seen={};let nt='';
-  cs.forEach(c=>{const sub=[c.room||c.teacher,c.grade].filter(Boolean).join(' · ');
-    if(!c.sl.length){nt+=`<div class="pblk c${c.col}"><b>${esc(c.name)}</b><small>${esc([c.cr+' 學分',c.grade].filter(Boolean).join(' · '))}</small></div>`;return}
-    runs(c).forEach(r=>{const key=r.di+'-'+r.s,k=seen[key]=(seen[key]??-1)+1;h+=`<div class="pblk c${c.col}" style="grid-column:${r.di+2};grid-row:${r.s+2}/span ${r.len};${k?'margin-inline-start:'+(3+k*16)+'px':''}"><b>${esc(c.name)}</b><small>${esc(sub)}</small></div>`})});
+  cs.forEach(c=>{const cls=`pblk c${c.col}${ed?' tblk':''}`,tid=ed?` data-tid="${esc(c.id)}" role="button" tabindex="0"`:'';
+    const sub=[c.room||c.teacher,ed?'':c.grade].filter(Boolean).join(' · ');
+    if(!c.sl.length){nt+=`<div class="${cls}"${tid}><b>${esc(c.name)}</b><small>${esc([c.cr?c.cr+' 學分':'',ed?'沒有時間，點這裡設定':c.grade].filter(Boolean).join(' · '))}</small></div>`;return}
+    runs(c).forEach(r=>{const key=r.di+'-'+r.s,k=seen[key]=(seen[key]??-1)+1;h+=`<div class="${cls}"${tid} style="grid-column:${r.di+2};grid-row:${r.s+2}/span ${r.len};${k?'margin-inline-start:'+(3+k*16)+'px':''}"><b>${esc(c.name)}</b><small>${esc(sub)}</small></div>`})});
   g.innerHTML=h;$('#notime').innerHTML=nt;$('#notimeWrap').hidden=!nt;
-  if(!Object.keys(d).length&&rows.length)say(`還沒有 ${SEMTXT(VIEW)} 的上課時間資料，課程先列在下面。`);
+}
+/* 進行中學期：修改或新增一個項目 */
+function tEdit(tid){
+  hideTip();if($('#modal').hidden)lastFocus=document.activeElement;
+  const T=termOf(VIEW),x0=T.items.find(v=>v.id===tid),x=x0?{...x0,keys:[...(x0.keys||[])]}:{name:'',teacher:'',room:'',keys:[],col:0,cr:0};
+  const busy=new Set();T.items.forEach(v=>{if(v.id!==tid)(v.keys||[]).forEach(k=>busy.add(k))});
+  let ph='<span></span>'+ALLN.map(d=>`<span>${d}</span>`).join('');
+  PER.forEach((p,pi)=>{ph+=`<span>${p[0]}<br><small>${p[1]}</small></span>`+ALLD.map((d,di)=>{const k=d+pi,on=x.keys.includes(k);return`<button type="button" data-ck="${k}" class="${on?'on':''}${busy.has(k)?' busy':''}" aria-pressed="${on}" aria-label="週${ALLN[di]}第${p[0]}節"></button>`}).join('')});
+  $('#dlg').innerHTML=`<header><div><small class="note">${SEMTXT(VIEW)} 進行中</small><h2 id="mTitle" style="font-size:24px">${x0?'修改':'新增'}課程或行程</h2></div><button class="x" data-close aria-label="關閉">×</button></header>
+  <form id="tForm" class="cform">
+    <label class="wide">名稱<input type="text" name="name" maxlength="40" value="${esc(x.name)}" placeholder="例如：統計學、家教、社團"></label>
+    <label>老師或說明<input type="text" name="teacher" maxlength="40" value="${esc(x.teacher)}"></label>
+    <label>地點<input type="text" name="room" maxlength="40" value="${esc(x.room)}"></label>
+    <div class="wide"><p class="note" style="margin:0 0 6px">時間：點選或拖曳選格子，斜線是這學期已經有東西的時段。</p><div class="cpick" id="tPick" style="grid-template-columns:52px repeat(7,minmax(0,1fr))">${ph}</div></div>
+    <div class="wide"><p class="note" style="margin:0 0 6px">顏色</p><div class="cols">${[0,1,2,3,4,5,6,7].map(i=>`<button type="button" class="c${i}${(x.col??0)===i?' on':''}" data-col="${i}" aria-label="顏色 ${i+1}"></button>`).join('')}</div></div>
+    <p class="note wide" id="tErr" style="color:var(--bad)"></p>
+  </form>
+  <footer>${x0?'<button class="ghostbtn" id="tDel">刪除</button>':''}<button class="ghostbtn" data-close>取消</button><button class="primary" id="tSave">${x0?'儲存':'新增'}</button></footer>`;
+  const f=$('#tForm'),P=$('#tPick');
+  const setK=(b,v)=>{const k=b.dataset.ck;x.keys=x.keys.filter(q=>q!==k);if(v)x.keys.push(k);b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)};
+  P.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-ck]');if(!b)return;e.preventDefault();cPaint=!b.classList.contains('on');setK(b,cPaint)});
+  P.addEventListener('pointermove',e=>{if(cPaint===null)return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('[data-ck]');if(b&&P.contains(b)&&b.classList.contains('on')!==cPaint)setK(b,cPaint)});
+  P.addEventListener('click',e=>{if(e.detail===0){const b=e.target.closest('[data-ck]');if(b)setK(b,!b.classList.contains('on'))}});
+  f.querySelector('.cols').addEventListener('click',e=>{const b=e.target.closest('[data-col]');if(!b)return;x.col=+b.dataset.col;f.querySelectorAll('[data-col]').forEach(q=>q.classList.toggle('on',q===b))});
+  f.addEventListener('submit',e=>{e.preventDefault();$('#tSave').click()});
+  $('#tSave').addEventListener('click',()=>{const name=f.name.value.trim();if(!name){$('#tErr').textContent='請填名稱。';f.name.focus();return}
+    const y={...x,id:x0?.id||'t'+Date.now().toString(36),name,teacher:f.teacher.value.trim(),room:f.room.value.trim(),keys:[...new Set(x.keys)]};
+    T.items=[...T.items.filter(v=>v.id!==y.id),y];save();render();closeModal();say(`${x0?'已更新':'已加入'}「${name}」`)});
+  $('#tDel')?.addEventListener('click',()=>{if(!confirm(`從 ${SEMTXT(VIEW)} 的課表刪除「${x0.name}」？`))return;T.items=T.items.filter(v=>v.id!==x0.id);save();render();closeModal();say(`已刪除「${x0.name}」`)});
+  $('#modal').hidden=false;f.name.focus();
 }
 
 /* ---------- App 裡的底部導覽列（只有在 Android App 裡才出現） ---------- */
@@ -1327,7 +1378,7 @@ if(window.NtustApp){
 }
 
 /* ---------- Android App：課表有變動就交給 App，給桌面小工具用 ---------- */
-if(window.NtustApp&&typeof NtustApp.save==='function'){let last='';setInterval(()=>{try{if(!DATA||!S.profile)return;const o={name:ACC?.name||'',sem:DATA.sem||'',source:'app',items:ttOf().map(x=>({n:x[0],r:x[1],k:x[2],c:x[3]}))};const t=JSON.stringify(o);if(t!==last){last=t;NtustApp.save(t)}}catch(e){}},2000)}
+if(window.NtustApp&&typeof NtustApp.save==='function'){let last='';setInterval(()=>{try{if(!DATA||!S.profile)return;const o={name:ACC?.name||'',sem:VIEW||DATA.sem||'',source:'app',items:ttOf().map(x=>({n:x[0],r:x[1],k:x[2],c:x[3]}))};const t=JSON.stringify(o);if(t!==last){last=t;NtustApp.save(t)}}catch(e){}},2000)}
 }
 </script>
 </body>
