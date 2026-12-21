@@ -55,6 +55,7 @@ public class TimetableWidget extends AppWidgetProvider {
     }
 
     static void render(Context ctx, AppWidgetManager mgr, int id) {
+        Renderer.res = ctx.getResources();
         Store st = new Store(ctx);
         Bundle o = mgr.getAppWidgetOptions(id);
         boolean portrait = ctx.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;

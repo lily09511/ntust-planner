@@ -446,16 +446,19 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 #tdMoodle input{height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:14px;width:100%}
 #tdMoodle .row{display:flex;gap:10px;flex-wrap:wrap}
 #catBox{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center;background:var(--soft);border-radius:16px;padding:12px 16px}
-#catBox svg{width:132px;height:120px;overflow:visible}
+#catBox .cimg{position:relative;width:132px;height:120px;display:flex;align-items:flex-end;justify-content:center}
+#catBox .cimg img{max-width:132px;max-height:120px}
+#catBox .cimg b{position:absolute;right:4px;top:0;font-size:22px;color:#e5484d}
+#catBox .m3 img{filter:grayscale(.35) brightness(.95)}
 #catBox .cs{font-weight:700;font-size:17px}#catBox .cn{font-size:13px;color:var(--mute);margin:4px 0 10px}
 #catBox .cb{display:flex;gap:8px;flex-wrap:wrap}
 #catBox .cb button{min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:14px}
 #catBox .cb button:disabled{opacity:.45}
-.catBody{transform-origin:66px 110px;animation:catB 3s ease-in-out infinite}
-.m1 .catBody{animation-duration:1.6s}.m2 .catBody{animation:catS .35s ease-in-out infinite}.m3 .catBody{animation:none;transform:scaleY(.94)}
-.m4 .catBody{animation:catJ .6s ease-in-out 3}.m5 .catBody{animation:catJ .5s ease-in-out infinite}
+.cimg img{transform-origin:50% 100%;animation:catB 3s ease-in-out infinite}
+.m1 img{animation-duration:1.6s!important}.m2 img{animation:catS .35s ease-in-out infinite!important}.m3 img{animation:none!important}
+.m4 img{animation:catB 1s ease-in-out infinite!important}.m5 img{animation:catJ .5s ease-in-out infinite!important}
 @keyframes catB{50%{transform:scaleY(1.03)}}@keyframes catS{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}@keyframes catJ{50%{transform:translateY(-10px)}}
-@media (prefers-reduced-motion:reduce){.catBody{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.cimg img{animation:none!important}}
 </style>
 <div class="tw">
   <div class="htop"><h2>作業與考試</h2><button class="ghostbtn" id="tdClose">回到排課</button></div>
@@ -1461,27 +1464,8 @@ function catMood(now){const c=catS();if(c.can&&now-(c.at||0)<3*36e5)return 5;if(
   const open=allTodos().filter(x=>!x.done);if(!open.length)return 0;const ms=Math.min(...open.map(x=>x.due))-now;
   return ms<0?3:ms<864e5?2:ms<3*864e5?1:0}
 const CATTXT=['吃飽飽，心情很好','有點餓了，3 天內有東西要交','好餓！明天前有東西要交','餓扁了…有東西已經過期','好吃！謝謝你','罐頭！超開心，最愛你了'];
-function catSvg(m){const eyes=m===5?'<path d="M46 64q8-10 16 0M72 64q8-10 16 0" stroke="#3b2f2f" stroke-width="3.4" fill="none" stroke-linecap="round"/>':m===0||m===4?'<path d="M48 62q6-6 12 0M74 62q6-6 12 0" stroke="#3b2f2f" stroke-width="3" fill="none" stroke-linecap="round"/>'
-  :m===3?'<path d="M47 60l12 4M47 66l12-2M87 60l-12 4M87 66l-12-2" stroke="#3b2f2f" stroke-width="3" stroke-linecap="round"/>'
-  :`<circle cx="54" cy="62" r="${m===2?7:5.5}" fill="#3b2f2f"/><circle cx="80" cy="62" r="${m===2?7:5.5}" fill="#3b2f2f"/><circle cx="56" cy="59.5" r="2" fill="#fff"/><circle cx="82" cy="59.5" r="2" fill="#fff"/>`;
-  const mouth=m===5?'<path d="M59 73q8 12 16 0z" fill="#7a2e3a"/>':m===0||m===4?'<path d="M61 74q3 4 6 0q3 4 6 0" stroke="#3b2f2f" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
-  :m===1?'<path d="M62 76q5-3 10 0" stroke="#3b2f2f" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
-  :m===2?'<ellipse cx="67" cy="77" rx="5" ry="6" fill="#7a2e3a"/>':'<path d="M61 78q6-4 12 0" stroke="#3b2f2f" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
-  const extra=m===2?'<path d="M98 34q4 8 0 11q-4-3 0-11z" fill="#6cb4ee"/><text x="104" y="30" font-size="18" font-weight="700" fill="#e5484d">!!</text>'
-  :m===5?'<path d="M100 30c-3-5-10-2-6 4l6 5 6-5c4-6-3-9-6-4zM24 26c-3-4-8-1-5 3l5 4 5-4c3-4-2-7-5-3zM112 50c-2-3-6-1-4 2l4 3 4-3c2-3-2-5-4-2z" fill="#e5484d"/><text x="18" y="52" font-size="14" fill="#f5b301">✦</text>'
-  :m===4?'<path d="M100 30c-3-5-10-2-6 4l6 5 6-5c4-6-3-9-6-4z" fill="#e5484d"/>'
-  :m===3?'<path d="M50 70q-2 6 1 9" stroke="#6cb4ee" stroke-width="3" fill="none" stroke-linecap="round"/>':'';
-  const bowl=`<path d="M92 104h34l-4 10h-26z" fill="#c9a27e"/>${m===5?'<rect x="98" y="94" width="22" height="11" rx="2" fill="#9db4c8"/><rect x="98" y="97" width="22" height="4" fill="#e5484d"/>':m===4||m===0?'<path d="M98 104q4-6 8 0q4-6 8 0q4-6 8 0" fill="#f2b880"/>':''}`;
-  return`<svg viewBox="0 0 132 120" class="m${m}" aria-hidden="true"><g class="catBody">
-    <path d="M30 116c-14-2-10-20 4-16" stroke="#f0a35e" stroke-width="7" fill="none" stroke-linecap="round"/>
-    <ellipse cx="66" cy="96" rx="30" ry="${m===3?16:20}" fill="#f6b26b"/>
-    <path d="M36 46l4-26 18 14zM98 46l-4-26-18 14z" fill="#f6b26b"/><path d="M41 40l2-13 9 8zM93 40l-2-13-9 8z" fill="#f7c9c9"/>
-    <ellipse cx="67" cy="62" rx="33" ry="27" fill="#f9c282"/>
-    <path d="M60 38l7 8 7-8" stroke="#e8954a" stroke-width="3" fill="none"/>
-    ${eyes}<path d="M64 69h6l-3 3z" fill="#e98a9a"/>${mouth}
-    <ellipse cx="44" cy="72" rx="5" ry="3" fill="#f7a8a8" opacity=".6"/><ellipse cx="90" cy="72" rx="5" ry="3" fill="#f7a8a8" opacity=".6"/>
-    <path d="M30 66h12M30 72l12-2M104 66H92M104 72l-12-2" stroke="#b07b50" stroke-width="1.4"/>
-    ${extra}</g>${bowl}</svg>`}
+function catSvg(m){const n=['walk','beg','beg','beg','eat','joy'][m]||'walk';
+  return`<div class="cimg m${m}"><img alt="" src="${CATIMG(n)}">${m===2?'<b class="cb2">!!</b>':m===5?'<b class="cb5">♥</b>':''}</div>`}
 function catRender(now){const c=catS(),m=catMood(now),food=Object.values(c.rw).filter(v=>!v.fed),fi=food.filter(v=>v.t==='fish').length,ca=food.filter(v=>v.t==='can').length;
   $('#catBox').innerHTML=`${catSvg(m)}<div><div class="cs">${CATTXT[m]}</div><div class="cn">做完一項待辦得到一條魚乾，提前 3 天以上做完得到罐頭。已經餵了 ${c.n||0} 次。</div>
     <div class="cb"><button data-feed="fish" ${fi?'':'disabled'}>餵魚乾 ×${fi}</button><button data-feed="can" ${ca?'':'disabled'}>餵罐頭 ×${ca}</button></div></div>`}
@@ -1511,7 +1495,7 @@ $('#tdForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target,t
 $('#tdCancel').addEventListener('click',()=>{tdEditId=null;$('#tdForm').title.value='';$('#tdAdd').textContent='新增';$('#tdCancel').hidden=true});
 $('#tv').addEventListener('click',e=>{
   const ed=e.target.closest('[data-tedit]'),dl=e.target.closest('[data-tdel]'),fd=e.target.closest('[data-feed]');
-  if(fd){const c=catS(),k=Object.keys(c.rw).find(k=>!c.rw[k].fed&&c.rw[k].t===fd.dataset.feed);if(!k)return;c.rw[k].fed=true;c.at=Date.now();c.can=fd.dataset.feed==='can';c.n=(c.n||0)+1;save();tdRender();return}
+  if(fd){const c=catS(),k=Object.keys(c.rw).find(k=>!c.rw[k].fed&&c.rw[k].t===fd.dataset.feed);if(!k)return;c.rw[k].fed=true;c.at=Date.now();c.can=fd.dataset.feed==='can';dispatchEvent(new Event('catfed'));c.n=(c.n||0)+1;save();tdRender();return}
   if(ed){const x=(S.todos||[]).find(v=>v.id===ed.dataset.tedit);if(!x)return;const f=$('#tdForm'),d=new Date(x.due);tdEditId=x.id;
     f.kind.value=x.kind;f.course.value=x.course;f.title.value=x.title;f.date.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;f.time.value=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
     $('#tdAdd').textContent='儲存修改';$('#tdCancel').hidden=false;f.scrollIntoView({behavior:'smooth'});f.title.focus()}
@@ -1525,100 +1509,83 @@ $('#tv').addEventListener('change',e=>{const c=e.target.closest('[data-tdone]');
   if(id.startsWith('m:')){S.todoDone={...(S.todoDone||{}),[id]:c.checked}}else S.todos=(S.todos||[]).map(x=>x.id===id?{...x,done:c.checked}:x);save();tdRender()});
 window.ntustMoodleUpdated=()=>{if(!$('#tv').hidden)tdRender()};
 
-/* ---------- 桌寵貓咪：在畫面上走動、睡覺、追點擊、可以拎起來、點牠摸摸；按房子回窩 ---------- */
+/* ---------- 桌寵貓咪：在畫面上走動、睡覺、追點擊、可以拎起來、點牠摸摸；按房子回窩（圖在 /cat/） ---------- */
+const CATIMG=n=>`/cat/${n}.webp`;
 (()=>{
   const st=document.createElement('style');st.textContent=`
-#pet{position:fixed;left:0;top:0;width:96px;height:96px;z-index:80;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;will-change:transform}
+#pet{position:fixed;left:0;top:0;width:100px;height:92px;z-index:80;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;will-change:transform}
 #pet[hidden],#petHouse[hidden]{display:none}
-#pet svg{width:96px;height:96px;overflow:visible;display:block;position:relative}
-#pet canvas{position:absolute;inset:0;width:96px;height:96px;display:none}
-#pet.is3d canvas{display:block}#pet.is3d svg{position:absolute;inset:0;pointer-events:none}
-#pet.is3d svg .pb>*:not(.zz):not(.ht):not(.bang){display:none}#pet.is3d .pb{animation:none!important;transform:none!important}
-#pet .pb{transform-origin:32px 60px}
-#pet.walk .pb{animation:pW .32s ease-in-out infinite}#pet.run .pb{animation:pW .16s ease-in-out infinite}
-#pet.held{cursor:grabbing}#pet.held .pb{transform:rotate(-8deg) translateY(4px);animation:pH .5s ease-in-out infinite alternate}
-#pet.sleep .pb{animation:pZ 2.4s ease-in-out infinite}
-#pet .lg{animation:none}#pet.walk .l1,#pet.run .l1{animation:pL .32s infinite}#pet.walk .l2,#pet.run .l2{animation:pL .32s .16s infinite}
+#pet .pi{position:absolute;left:0;right:0;bottom:0;height:100%;display:flex;align-items:flex-end;justify-content:center;transform-origin:50% 100%}
+#pet img{max-width:100px;max-height:88px;pointer-events:none;-webkit-user-drag:none;filter:drop-shadow(0 2px 2px #0003)}
+#pet.walk .pi{animation:pW .36s ease-in-out infinite}#pet.run .pi{animation:pR .22s ease-in-out infinite}
+#pet.held{cursor:grabbing}#pet.held .pi{animation:pH .5s ease-in-out infinite alternate}
+#pet.sleep .pi{animation:pZ 2.4s ease-in-out infinite}#pet.joy .pi{animation:pJ .5s ease-in-out 3}
+#pet .fx{position:absolute;inset:0;pointer-events:none;overflow:visible}
 #pet .zz,#pet .ht,#pet .bang{opacity:0;transition:opacity .2s}
-#pet.sleep .zz{opacity:1}#pet.pet .ht{opacity:1}#pet.hungry:not(.sleep) .bang{opacity:1}
+#pet.sleep .zz{opacity:1}#pet.joy .ht{opacity:1}#pet.hungry:not(.sleep):not(.joy) .bang{opacity:1}
 #pet .zz text{animation:pZZ 2.4s linear infinite}#pet .ht path{animation:pHt 1s ease-out infinite}
-@keyframes pW{50%{transform:translateY(-3px)}}@keyframes pL{50%{transform:translateY(-3px)}}
-@keyframes pH{to{transform:rotate(8deg) translateY(4px)}}@keyframes pZ{50%{transform:scaleY(.94)}}
+@keyframes pW{50%{transform:translateY(-3px) rotate(-1.5deg)}}@keyframes pR{50%{transform:translateY(-6px)}}
+@keyframes pH{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}@keyframes pZ{50%{transform:scaleY(.96)}}@keyframes pJ{50%{transform:translateY(-12px)}}
 @keyframes pZZ{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(8px,-14px)}}
 @keyframes pHt{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-16px)}}
 #petHouse{position:fixed;right:12px;bottom:72px;z-index:79;width:52px;height:52px;border-radius:16px;border:1px solid var(--line);background:var(--bg);box-shadow:0 2px 10px #0002;display:grid;place-items:center;padding:0}
 body:not(.inapp) #petHouse{bottom:16px}
 #petHouse svg{width:40px;height:40px;overflow:visible}
-#petHouse .in{display:none}#petHouse.home .in{display:inline}
-#petHouse.home .zz text{animation:pZZ 2.4s linear infinite}
+#petHouse img{display:none;position:absolute;width:30px;left:11px;bottom:6px}#petHouse.home img{display:block}
 @media (prefers-reduced-motion:reduce){#pet *,#petHouse *{animation:none!important}}`;
   document.head.appendChild(st);
-  const face=`<ellipse cx="32" cy="27" rx="17" ry="14" fill="#f9c282"/><path d="M17 22l2-13 9 7zM47 22l-2-13-9 7z" fill="#f9c282"/><path d="M20 19l1-6 4 4zM44 19l-1-6-4 4z" fill="#f7c9c9"/>`;
+  ['beg','walk','run','sleep','eat','joy','chase'].forEach(n=>{const i=new Image();i.src=CATIMG(n)}); // 先載好，換動作不會閃
   const el=document.createElement('div');el.id='pet';el.setAttribute('role','img');el.setAttribute('aria-label','貓咪');
-  el.innerHTML=`<svg viewBox="0 0 64 64"><g class="pb">
-    <path class="tail" d="M50 50q12-4 8-18" stroke="#f0a35e" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <ellipse cx="34" cy="48" rx="18" ry="11" fill="#f6b26b"/>
-    <rect class="lg l1" x="20" y="52" width="6" height="9" rx="3" fill="#f6b26b"/><rect class="lg l2" x="40" y="52" width="6" height="9" rx="3" fill="#f6b26b"/>
-    ${face}
-    <g class="eo"><circle cx="26" cy="27" r="3" fill="#3b2f2f"/><circle cx="38" cy="27" r="3" fill="#3b2f2f"/><circle cx="27" cy="26" r="1" fill="#fff"/><circle cx="39" cy="26" r="1" fill="#fff"/></g>
-    <g class="ec" style="display:none"><path d="M22 28q4 3 8 0M34 28q4 3 8 0" stroke="#3b2f2f" stroke-width="2" fill="none" stroke-linecap="round"/></g>
-    <g class="eh" style="display:none"><path d="M22 28q4-4 8 0M34 28q4-4 8 0" stroke="#3b2f2f" stroke-width="2" fill="none" stroke-linecap="round"/></g>
-    <path d="M30 31h4l-2 2z" fill="#e98a9a"/><path d="M29 34q1.5 2 3 0q1.5 2 3 0" stroke="#3b2f2f" stroke-width="1.3" fill="none"/>
-    <g class="zz"><text x="46" y="12" font-size="10" font-weight="700" fill="#6c8ebf">z</text><text x="52" y="5" font-size="8" font-weight="700" fill="#6c8ebf" style="animation-delay:1.2s">z</text></g>
-    <g class="ht"><path d="M50 10c-2-3-6-1-4 2l4 3 4-3c2-3-2-5-4-2z" fill="#e5484d"/><path d="M12 14c-2-3-6-1-4 2l4 3 4-3c2-3-2-5-4-2z" fill="#e5484d" style="animation-delay:.4s"/></g>
-    <text class="bang" x="48" y="14" font-size="14" font-weight="800" fill="#e5484d">!</text>
-  </g></svg>`;
+  el.innerHTML=`<div class="pi"><img alt="" src="${CATIMG('walk')}"></div><svg class="fx" viewBox="0 0 100 92">
+    <g class="zz"><text x="70" y="20" font-size="14" font-weight="700" fill="#8aa6d6">z</text><text x="80" y="10" font-size="11" font-weight="700" fill="#8aa6d6" style="animation-delay:1.2s">z</text></g>
+    <g class="ht"><path d="M80 14c-3-4-9-1-6 3l6 5 6-5c3-4-3-7-6-3z" fill="#f2849a"/><path d="M18 20c-3-4-9-1-6 3l6 5 6-5c3-4-3-7-6-3z" fill="#f2849a" style="animation-delay:.4s"/></g>
+    <text class="bang" x="78" y="22" font-size="20" font-weight="800" fill="#e5484d">!</text></svg>`;
+  const img=el.querySelector('img');
   const hs=document.createElement('button');hs.id='petHouse';hs.type='button';
-  hs.innerHTML=`<svg viewBox="0 0 40 40"><path d="M6 19L20 7l14 12v15H6z" fill="#e9b98a" stroke="#a8724a" stroke-width="2" stroke-linejoin="round"/><path d="M3 20L20 5l17 15" stroke="#c0503a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 34v-9a6 6 0 0112 0v9z" fill="#6b4a33"/>
-    <g class="in"><ellipse cx="20" cy="31" rx="5.5" ry="4" fill="#f9c282"/><path d="M15.5 29l1-3 2 2zM24.5 29l-1-3-2 2z" fill="#f9c282"/><path d="M17 31q1.2 1 2.4 0M20.6 31q1.2 1 2.4 0" stroke="#3b2f2f" stroke-width="1" fill="none"/>
-    <g class="zz"><text x="28" y="12" font-size="9" font-weight="700" fill="#6c8ebf">z</text></g></g></svg>`;
+  hs.innerHTML=`<svg viewBox="0 0 40 40"><path d="M6 19L20 7l14 12v15H6z" fill="#e9b98a" stroke="#a8724a" stroke-width="2" stroke-linejoin="round"/><path d="M3 20L20 5l17 15" stroke="#c0503a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 34v-9a6 6 0 0112 0v9z" fill="#6b4a33"/></svg><img alt="" src="${CATIMG('sleep')}">`;
   document.body.append(el,hs);
-  // 3D 貓：載入 cat3d.js 後換成立體的；手機不支援 WebGL 就維持平面貓
-  const cv=document.createElement('canvas');el.prepend(cv);let cat3=null;
-  const sc=document.createElement('script');sc.src='/cat3d.js';sc.async=true;
-  sc.onload=()=>{try{cat3=window.NtustCat3D&&NtustCat3D(cv)}catch(e){cat3=null}if(cat3){el.classList.add('is3d');setCls()}};
-  document.head.appendChild(sc);
-  const P={x:innerWidth-110,y:innerHeight-180,tx:0,ty:0,mode:'idle',until:0,dir:-1,petUntil:0,last:performance.now()};
+  const P={x:innerWidth-120,y:innerHeight-200,tx:0,ty:0,mode:'idle',until:0,dir:-1,joyUntil:0,eatUntil:0,last:performance.now()};
   const navH=()=>document.body.classList.contains('inapp')?62:0;
-  const clamp=()=>{P.x=Math.max(-8,Math.min(innerWidth-92,P.x));P.y=Math.max(30,Math.min(innerHeight-navH()-92,P.y))};
-  let hg=false,hgAt=0;const hungry=()=>{const t=Date.now();if(t-hgAt>5000){hgAt=t;try{const m=catMood(t);hg=m===2||m===3}catch(e){hg=false}}return hg};
-  const isHome=()=>!!S.petHome;
-  const shown=()=>!$('#app').hidden&&!!S.profile;
-  function pick(){P.tx=Math.random()*(innerWidth-96);P.ty=60+Math.random()*Math.max(40,innerHeight-navH()-140);P.mode='walk'}
-  function setCls(){const m=P.mode,pet=performance.now()<P.petUntil;
-    el.className=(m==='walk'?'walk':m==='chase'?'run':m==='held'?'held':m==='sleep'?'sleep':'')+(pet?' pet':'')+(hungry()?' hungry':'')+(cat3?' is3d':'');
-    if(cat3){cat3.set({mode:m==='chase'?'run':m,dir:P.dir,pet,hungry:hungry()});el.hidden?cat3.stop():cat3.start()}
-    el.querySelector('.eo').style.display=m==='sleep'||pet?'none':'';el.querySelector('.ec').style.display=m==='sleep'?'':'none';el.querySelector('.eh').style.display=pet&&m!=='sleep'?'':'none'}
-  function draw(){el.style.transform=`translate(${P.x}px,${P.y}px)`;el.querySelector('svg').style.transform=cat3?'':`scaleX(${P.dir>0?-1:1})`;if(cat3)cat3.set({dir:P.dir})}
+  const clamp=()=>{P.x=Math.max(-6,Math.min(innerWidth-94,P.x));P.y=Math.max(30,Math.min(innerHeight-navH()-92,P.y))};
+  let hg=0,hgAt=0;const mood=()=>{const t=Date.now();if(t-hgAt>5000){hgAt=t;try{hg=catMood(t)}catch(e){hg=0}}return hg};
+  const isHome=()=>!!S.petHome,shown=()=>!$('#app').hidden&&!!S.profile;
+  function pick(){P.tx=Math.random()*(innerWidth-100);P.ty=60+Math.random()*Math.max(40,innerHeight-navH()-160);P.mode='walk'}
+  // 每個動作用哪張圖、圖裡的貓面向哪邊（-1 左、1 右、0 不用翻）
+  const SPR={walk:['walk',-1],run:['run',1],chase:['chase',-1],sleep:['sleep',0],held:['beg',0],beg:['beg',0],joy:['joy',0],eat:['eat',0],idle:['walk',-1]};
+  function setCls(){const now=performance.now(),m=P.mode,md=mood(),hungry=md===2||md===3;
+    const eat=now<P.eatUntil,joy=!eat&&(now<P.joyUntil||(m==='idle'&&md===5));
+    const key=eat?'eat':joy?'joy':m==='chase'?(hungry?'run':'chase'):m==='walk'?(hungry?'run':'walk'):m==='held'?'held':m==='sleep'?'sleep':hungry?'beg':'idle';
+    const [n,face]=SPR[key];const src=CATIMG(n);if(!img.src.endsWith(src))img.src=src;
+    img.style.transform=face&&face!==P.dir?'scaleX(-1)':'';
+    el.className=(m==='walk'?'walk':m==='chase'?'run':m==='held'?'held':m==='sleep'?'sleep':'')+(joy||eat?' joy':'')+(hungry?' hungry':'')}
+  function draw(){el.style.transform=`translate(${P.x}px,${P.y}px)`}
   function syncVis(){const h=isHome(),v=shown();el.hidden=h||!v;hs.hidden=!v;hs.classList.toggle('home',h);
     hs.setAttribute('aria-label',h?'讓貓咪出來玩':'讓貓咪回窩睡覺');hs.title=hs.getAttribute('aria-label')}
   let cls=0;
   function tick(now){const dt=Math.min(.05,(now-P.last)/1000);P.last=now;syncVis();
-    if(!el.hidden&&P.mode!=='held'){
-      if(P.mode==='walk'||P.mode==='chase'){const sp=(P.mode==='chase'?170:hungry()?70:42),dx=P.tx-P.x,dy=P.ty-P.y,d=Math.hypot(dx,dy);
+    if(!el.hidden&&P.mode!=='held'){const md=mood(),hungry=md===2||md===3;
+      if(P.mode==='walk'||P.mode==='chase'){const sp=(P.mode==='chase'?170:hungry?75:42),dx=P.tx-P.x,dy=P.ty-P.y,d=Math.hypot(dx,dy);
         if(d<3){P.until=now+(P.mode==='chase'?1500:2000+Math.random()*3500);P.mode='idle'}
         else{const k=Math.min(1,sp*dt/d);P.x+=dx*k;P.y+=dy*k;if(Math.abs(dx)>1)P.dir=dx>0?1:-1}}
-      else if(P.mode==='idle'&&now>P.until){if(Math.random()<(hungry()?.12:.35)){P.mode='sleep';P.until=now+12000+Math.random()*20000}else pick()}
+      else if(P.mode==='idle'&&now>P.until){if(Math.random()<(hungry?.12:.35)){P.mode='sleep';P.until=now+12000+Math.random()*20000}else pick()}
       else if(P.mode==='sleep'&&now>P.until)pick();
       clamp();draw()}
     if(++cls%6===0)setCls();
     requestAnimationFrame(tick)}
-  // 點畫面上的地方：貓咪跑過去（睡覺時不會被吵醒）
   document.addEventListener('pointerdown',e=>{if(el.hidden||P.mode==='held'||P.mode==='sleep'||el.contains(e.target)||hs.contains(e.target))return;
-    P.tx=e.clientX-48;P.ty=e.clientY-80;P.mode='chase'},{capture:true,passive:true});
-  // 拎起來、點牠摸摸
+    P.tx=e.clientX-50;P.ty=e.clientY-80;P.mode='chase'},{capture:true,passive:true});
   let down=null;
-  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();el.setPointerCapture(e.pointerId);down={x:e.clientX,y:e.clientY,t:performance.now(),ox:e.clientX-P.x,oy:e.clientY-P.y,moved:false}});
+  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();el.setPointerCapture(e.pointerId);down={x:e.clientX,y:e.clientY,ox:e.clientX-P.x,oy:e.clientY-P.y,moved:false}});
   el.addEventListener('pointermove',e=>{if(!down)return;if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){down.moved=true;P.mode='held';setCls()}
     if(down.moved){P.x=e.clientX-down.ox;P.y=e.clientY-down.oy;clamp();draw()}});
-  const up=e=>{if(!down)return;const d=down;down=null;
-    if(d.moved){P.mode='idle';P.until=performance.now()+1500}
-    else{P.petUntil=performance.now()+2200;if(P.mode==='sleep'){P.mode='idle';P.until=performance.now()+2500}else{P.mode='idle';P.until=performance.now()+2500}}
-    setCls()};
+  const up=()=>{if(!down)return;const d=down;down=null;const now=performance.now();
+    if(!d.moved)P.joyUntil=now+2200;P.mode='idle';P.until=now+2500;setCls()};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
   el.addEventListener('click',e=>e.stopPropagation());
-  hs.addEventListener('click',()=>{S.petHome=!S.petHome;save();if(!S.petHome){P.x=innerWidth-110;P.y=innerHeight-navH()-120;P.mode='idle';P.until=performance.now()+1200;P.dir=-1}syncVis();setCls()});
+  hs.addEventListener('click',()=>{S.petHome=!S.petHome;save();if(!S.petHome){P.x=innerWidth-120;P.y=innerHeight-navH()-150;P.mode='idle';P.until=performance.now()+1200;P.dir=-1}syncVis();setCls()});
   addEventListener('resize',()=>{clamp();draw()});
+  // 餵食：吃 4 秒，然後開心
+  window.addEventListener('catfed',()=>{const now=performance.now();P.eatUntil=now+4000;P.joyUntil=now+7000;P.mode='idle';P.until=now+7000;hgAt=0;setCls()});
   syncVis();draw();setCls();requestAnimationFrame(tick);
 })();
 

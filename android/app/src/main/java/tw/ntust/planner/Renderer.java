@@ -152,7 +152,7 @@ final class Renderer {
         td.setTextSize(11 * u * fs);
         float tdLine = td.getFontSpacing() * 1.15f;
         int tdN = todos == null ? 0 : Math.min(todos.size(), Math.min(5, (int) ((H * 0.3f) / tdLine)));
-        float catSz = 34 * u * Math.min(fs, 1.2f);
+        float catSz = 44 * u * Math.min(fs, 1.2f);
         float listH = Math.max(tdN > 0 ? tdN * tdLine + 6 * u : 0, catSz + 6 * u);
         TextPaint tm = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         tm.setTextSize(7.5f * u * fs);
@@ -344,7 +344,33 @@ final class Renderer {
     }
 
     /** 畫小貓咪，s 是邊長；心情見 Todos.catMood */
+    /** 小工具的貓咪圖（res/drawable-nodpi/cat_*.png），由 TimetableWidget 設定 */
+    static android.content.res.Resources res;
+    private static final int[] CAT_IMG = {R.drawable.cat_walk, R.drawable.cat_beg, R.drawable.cat_beg, R.drawable.cat_beg, R.drawable.cat_eat, R.drawable.cat_joy};
+
     private static void drawCat(Canvas cv, float x, float y, float s, int mood) {
+        if (res != null) {
+            try {
+                Bitmap b = android.graphics.BitmapFactory.decodeResource(res, CAT_IMG[Math.max(0, Math.min(5, mood))]);
+                if (b != null) {
+                    float k = Math.min(s / b.getWidth(), s / b.getHeight());
+                    float w = b.getWidth() * k, h = b.getHeight() * k;
+                    Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                    if (mood == 3) { // 餓扁：顏色淡一點
+                        android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+                        cm.setSaturation(0.6f);
+                        bp.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
+                    }
+                    cv.drawBitmap(b, null, new RectF(x + (s - w) / 2, y + s - h, x + (s + w) / 2, y + s), bp);
+                    if (mood == 2) {
+                        Paint fx = new Paint(Paint.ANTI_ALIAS_FLAG);
+                        fx.setColor(0xFFE5484D); fx.setFakeBoldText(true); fx.setTextSize(s * 0.28f);
+                        cv.drawText("!!", x + s * 0.78f, y + s * 0.25f, fx);
+                    }
+                    return;
+                }
+            } catch (Exception ignored) { }
+        }
         float k = s / 132f;
         cv.save();
         cv.translate(x, y);
