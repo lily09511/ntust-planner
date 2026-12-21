@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets;
 
 /** 存暱稱和最後一次讀到的課表，並負責向網站讀取。 */
 final class Store {
-    static final String SITE = "https://ntust-planner.pages.dev";
+    static final String SITE = BuildConfig.SITE;
 
     private final SharedPreferences p;
 

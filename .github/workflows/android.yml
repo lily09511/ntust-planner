@@ -48,6 +48,9 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.${{ github.run_number }}"
         run: |
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            export SITE_URL="https://$(echo "$GITHUB_REF_NAME" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]/-/g').ntust-planner.pages.dev"
+          fi
           gradle --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/ntust-timetable.apk"
 
