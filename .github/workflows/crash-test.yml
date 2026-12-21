@@ -33,3 +33,4 @@ jobs:
             adb logcat -d | grep -E "AndroidRuntime|FATAL|tw.ntust" > app.txt || true
             echo ==== crash; cat crash.txt; echo ==== app; tail -n 80 app.txt
 # 1797874263
+# 1797875245
