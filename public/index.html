@@ -1044,8 +1044,14 @@ function engSplit(list){
 function chiSplit(list){let say=0,exp=0,extra=0;list.forEach(r=>{const cr=+r.cr||0,n=nn(r.name);
   if(/新生中文說寫/.test(n)){const t=Math.min(cr,3-say);say+=t;extra+=cr-t}else if(CHIEXP.test(n)){const t=Math.min(cr,3-exp);exp+=t;extra+=cr-t}else extra+=cr});return{say,exp,extra}}
 /* 已修及格但沒算進畢業學分的部分：輔系／雙主修另外算、超過各類別上限（例如自由選修已滿） */
+/* 有輔系／雙主修時，多一張卡片和一條進度（跟主修分開算） */
+function minorOK(){const p=S.profile;if(!p?.mdept)return null;const M=minorEval();return M&&!M.closed&&!M.none&&M.total?M:null}
+function minorTile(){const M=minorOK();if(!M)return'';const p=S.profile,left=Math.max(0,M.total-M.has);
+  return`<div class="tile"><small>距離${esc(p.mtype)}完成</small><b>${left}</b><small>${esc(DEPTNAME[p.mdept])} · 已修 ${M.has} / ${M.total} 學分${M.pl?` · 排完這學期後還差 ${Math.max(0,left-M.pl)}`:''}</small></div>`}
+function minorRow(){const M=minorOK();if(!M)return'';const p=S.profile,left=Math.max(0,M.total-M.has),w=v=>Math.min(100,v/M.total*100);
+  return`<div class="prow"><span>${esc(p.mtype)}</span><span class="pbar"><i style="width:${w(M.has)}%"></i><i class="pl" style="width:${w(M.pl)}%"></i></span><span class="pt${left?'':' done'}">${left?`${M.has} / ${M.total}，還差 ${left}${M.pl?`（排了 ${M.pl}）`:''}`:`${M.total} / ${M.total} 完成`}</span></div>`}
 function uncTxt(R){const un=R.crAll-R.counted;if(un<=0)return'';const mi=Math.min(un,R.pas.minor||0),ov=un-mi;
-  return `<br>已修的 ${un} 學分沒算進去：`+[mi?`輔系／雙主修 ${mi} 學分（另外計算）`:'',ov?`${ov} 學分超過類別上限（例如自由選修已經修滿），不能抵其他類別`:''].filter(Boolean).join('、')}
+  return `<br>已修的 ${un} 學分沒算進去：`+[mi?`${esc(S.profile?.mtype||'輔系／雙主修')} ${mi} 學分（看下一張卡片）`:'',ov?`${ov} 學分超過類別上限（例如自由選修已經修滿），不能抵其他類別`:''].filter(Boolean).join('、')}
 function calc(){
   const H=S.hist||[],cfg=gradCfg(),pas={},plan={};
   Object.keys(CAT).forEach(k=>{pas[k]=0;plan[k]=0});
@@ -1095,9 +1101,9 @@ function hOpen(){reclass();$('#hv').hidden=false;hRender()}
 function hRender(){
   const R=calc(),cfg=R.cfg,f=v=>v.toFixed(2);
   const planCr=S.picked.reduce((a,id)=>a+(C[id]?.cr||0),0);
-  $('#hTiles').innerHTML=`<div class="tile"><small>歷年 GPA</small><b>${R.gpa==null?'—':f(R.gpa)}</b><small>${R.gpD} 學分計入 GPA</small></div><div class="tile"><small>已修及格學分</small><b>${R.crAll}</b><small>${R.crPend?`其中 ${R.crPend} 學分成績未到，先當作會過 · `:''}${cfg?'畢業需要 '+cfg.total+' 學分':'這個系還沒有畢業學分設定'}</small></div>${cfg?`<div class="tile"><small>距離畢業</small><b>${Math.max(0,cfg.total-R.counted)}</b><small>排完這學期的課後還差 ${Math.max(0,cfg.total-R.counted-R.countedPl)} 學分${uncTxt(R)}</small></div>`:''}<div class="tile"><small>這學期排了</small><b>${planCr}</b><small>學分 · ${S.picked.length} 門</small></div>`;
+  $('#hTiles').innerHTML=`<div class="tile"><small>歷年 GPA</small><b>${R.gpa==null?'—':f(R.gpa)}</b><small>${R.gpD} 學分計入 GPA</small></div><div class="tile"><small>已修及格學分</small><b>${R.crAll}</b><small>${R.crPend?`其中 ${R.crPend} 學分成績未到，先當作會過 · `:''}${cfg?'畢業需要 '+cfg.total+' 學分':'這個系還沒有畢業學分設定'}</small></div>${cfg?`<div class="tile"><small>距離畢業</small><b>${Math.max(0,cfg.total-R.counted)}</b><small>排完這學期的課後還差 ${Math.max(0,cfg.total-R.counted-R.countedPl)} 學分${uncTxt(R)}</small></div>`:''}${minorTile()}<div class="tile"><small>這學期排了</small><b>${planCr}</b><small>學分 · ${S.picked.length} 門</small></div>`;
   $('#hSrc').innerHTML=cfg?(cfg.src?`預設值來源：<a href="${esc(cfg.srcUrl||'#')}" target="_blank" rel="noopener">${esc(cfg.src)}</a>。`:'')+'可以在最下面的「畢業學分設定」修改。':'這個系還沒有預設的畢業學分，到最下面的「畢業學分設定」填上系上規定，就能算進度。';
-  $('#hProg').innerHTML=cfg?R.rows.map(r=>{const left=Math.max(0,r.need-r.has),w=v=>r.need?Math.min(100,v/r.need*100):0;return`<div class="prow"><span>${CAT[r.k]}</span><span class="pbar"><i style="width:${w(r.has)}%"></i><i class="pl" style="width:${w(r.pl)}%"></i></span><span class="pt${left?'':' done'}">${left?`${r.has} / ${r.need}，還差 ${left}${r.pl?`（排了 ${r.pl}）`:''}`:`${r.has} / ${r.need} 完成`}</span></div>`}).join('')+`<div class="prow"><span>體育</span><span class="pbar"><i style="width:${Math.min(100,R.peSem/(cfg.pe||6)*100)}%"></i></span><span class="pt${R.peSem>=(cfg.pe||6)?' done':''}">${R.peSem} / ${cfg.pe||6} 學期</span></div>`:'';
+  $('#hProg').innerHTML=cfg?R.rows.map(r=>{const left=Math.max(0,r.need-r.has),w=v=>r.need?Math.min(100,v/r.need*100):0;return`<div class="prow"><span>${CAT[r.k]}</span><span class="pbar"><i style="width:${w(r.has)}%"></i><i class="pl" style="width:${w(r.pl)}%"></i></span><span class="pt${left?'':' done'}">${left?`${r.has} / ${r.need}，還差 ${left}${r.pl?`（排了 ${r.pl}）`:''}`:`${r.has} / ${r.need} 完成`}</span></div>`}).join('')+`<div class="prow"><span>體育</span><span class="pbar"><i style="width:${Math.min(100,R.peSem/(cfg.pe||6)*100)}%"></i></span><span class="pt${R.peSem>=(cfg.pe||6)?' done':''}">${R.peSem} / ${cfg.pe||6} 學期</span></div>`+minorRow():'';
   const ck=(ok,pl)=>ok?'<span class="st ok">已修</span>':pl?'<span class="st pl">這學期排了</span>':'<span class="st no">未修</span>';
   const E=R.e1,E2=R.e2,MN=['','基礎模組','中階模組','進階模組'],CORE=['','英文字彙與閱讀、英語口語訓練（上下）','整合式學術英語（上下）','全球英語溝通（上下）'],ML=['','基礎、中階或進階','中階或進階','進階'];
   $('#hCommon').innerHTML=`<div class="reqg">
