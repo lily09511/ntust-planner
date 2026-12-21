@@ -16,6 +16,7 @@ public class TimetableWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
+        SyncJob.schedule(ctx);
         renderAll(ctx);           // 先用上次的資料畫，畫面不會空白
         refreshAsync(ctx);        // 再向網站讀最新的
     }
@@ -70,7 +71,7 @@ public class TimetableWidget extends AppWidgetProvider {
         String msg = !named ? "點一下打開 App 排課，排好的課會顯示在這裡"
                 : err != null ? err : st.cached() == null ? "讀取中…" : null;
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget);
-        rv.setImageViewBitmap(R.id.img, new Renderer(density, dark, st.fontScale()).draw(w, h, named ? st.cached() : null, msg, st.fetchedAt()));
+        rv.setImageViewBitmap(R.id.img, new Renderer(density, dark, st.fontScale()).draw(w, h, named ? st.cached() : null, msg, st.fetchedAt(), Todos.upcoming(ctx)));
 
         // 點小工具：打開 App 的排課畫面
         Intent click = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

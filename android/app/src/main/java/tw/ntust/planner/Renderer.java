@@ -58,7 +58,7 @@ final class Renderer {
     }
 
     /** 畫課表。data 為 null 時只畫提示文字 msg。 */
-    Bitmap draw(int wDp, int hDp, JSONObject data, String msg, long fetchedAt) {
+    Bitmap draw(int wDp, int hDp, JSONObject data, String msg, long fetchedAt, List<Todos.Item> todos) {
         float scale = Math.min(d, Math.min(1080f / wDp, 1600f / hDp));
         int W = Math.round(wDp * scale), H = Math.round(hDp * scale);
         float u = scale; // 這張圖上 1dp 的像素
@@ -146,29 +146,48 @@ final class Renderer {
         int rows = maxP + 1;
 
         // 版面
-        float pad = 6 * u, top = 20 * u * Math.max(1f, fs * 0.9f), foot = 14 * u * Math.max(1f, fs * 0.9f);
+        float pad = 6 * u, top = 30 * u * Math.max(1f, fs * 0.9f), foot = 14 * u * Math.max(1f, fs * 0.9f);
+        // 下方待辦：依小工具高度決定列幾項（最多 5 項）
+        TextPaint td = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        td.setTextSize(11 * u * fs);
+        float tdLine = td.getFontSpacing() * 1.15f;
+        int tdN = todos == null ? 0 : Math.min(todos.size(), Math.min(5, (int) ((H * 0.3f) / tdLine)));
+        float listH = tdN > 0 ? tdN * tdLine + 6 * u : 0;
         TextPaint tm = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         tm.setTextSize(7.5f * u * fs);
         float left = 16 * u * fs;
         float gx = pad + left, gy = pad + top;
         float cw = (W - gx - pad) / days.size();
-        float rh = (H - gy - pad - foot) / rows;
+        float rh = (H - gy - pad - foot - listH) / rows;
 
         int today = todayIndex();
 
-        // 星期列
+        // 星期列，下面寫這週的日期
+        Calendar mon = Calendar.getInstance();
+        mon.add(Calendar.DAY_OF_MONTH, -todayIndex()); // 這週一（週日算這週最後一天）
+        TextPaint dp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        dp.setTextSize(8.5f * u * fs);
+        dp.setTextAlign(Paint.Align.CENTER);
         tp.setTextSize(11 * u * fs);
         tp.setTextAlign(Paint.Align.CENTER);
         tp.setFakeBoldText(true);
         for (int c = 0; c < days.size(); c++) {
             int di = days.get(c);
             float cx = gx + cw * c + cw / 2;
-            if (di == today) {
+            boolean isToday = di == today;
+            if (isToday) {
                 p.setColor(acc);
                 cv.drawRoundRect(new RectF(gx + cw * c + 2 * u, pad, gx + cw * (c + 1) - 2 * u, pad + top - 3 * u), 6 * u, 6 * u, p);
-                tp.setColor(dark ? 0xFF04201F : Color.WHITE);
-            } else tp.setColor(mute);
-            cv.drawText(DAY_NAMES[di], cx, pad + top / 2 + 4 * u, tp);
+            }
+            int fg = isToday ? (dark ? 0xFF04201F : Color.WHITE) : mute;
+            tp.setColor(fg);
+            dp.setColor(fg);
+            float blockH = tp.getTextSize() + dp.getTextSize() + 2 * u;
+            float y0 = pad + (top - 3 * u - blockH) / 2;
+            cv.drawText(DAY_NAMES[di], cx, y0 + tp.getTextSize() * 0.9f, tp);
+            Calendar dc = (Calendar) mon.clone();
+            dc.add(Calendar.DAY_OF_MONTH, di);
+            cv.drawText((dc.get(Calendar.MONTH) + 1) + "/" + dc.get(Calendar.DAY_OF_MONTH), cx, y0 + blockH - dp.getTextSize() * 0.1f, dp);
         }
         tp.setFakeBoldText(false);
 
@@ -241,6 +260,27 @@ final class Renderer {
                 }
             }
             cv.restore();
+        }
+
+        // 課表下方：最近的作業、考試
+        if (tdN > 0) {
+            float y = gy + rh * rows + 6 * u;
+            long now = System.currentTimeMillis();
+            TextPaint rt = new TextPaint(td);
+            rt.setTextAlign(Paint.Align.RIGHT);
+            rt.setFakeBoldText(true);
+            for (int i = 0; i < tdN; i++) {
+                Todos.Item it = todos.get(i);
+                long ms = it.due - now;
+                String right = new SimpleDateFormat("M/d HH:mm", Locale.TAIWAN).format(it.due) + " 剩" + Todos.left(ms);
+                rt.setColor(ms < 86400000L ? (dark ? 0xFFF5C26B : 0xFF8A5A00) : acc);
+                float rw = rt.measureText(right);
+                td.setColor(ink);
+                String head = ("exam".equals(it.kind) ? "【考】" : "• ") + it.title + (it.course.isEmpty() ? "" : "（" + it.course + "）");
+                float base = y + tdLine * i + td.getTextSize();
+                cv.drawText(TextUtils.ellipsize(head, td, W - 2 * pad - rw - 8 * u, TextUtils.TruncateAt.END).toString(), pad + 2 * u, base, td);
+                cv.drawText(right, W - pad - 2 * u, base, rt);
+            }
         }
 
         // 底部：學期和更新時間

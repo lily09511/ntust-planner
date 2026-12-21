@@ -16,6 +16,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import android.graphics.Insets;
 import android.os.Build;
+import android.content.pm.PackageManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -36,7 +37,8 @@ public class MainActivity extends Activity {
             "var s=JSON.stringify(o);if(s!==window.__ttLast){window.__ttLast=s;NtustApp.save(s)}}catch(e){}},2000)})();";
 
     private WebView web;
-    private volatile int latest = 0;   // 0 = 還沒檢查到；-1 = 檢查失敗
+    private volatile int latest = 0;
+    private String pendingTab;   // 0 = 還沒檢查到；-1 = 檢查失敗
     private Store store;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -69,6 +71,11 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 v.evaluateJavascript(HOOK, null);
+                if (pendingTab != null) {
+                    // 從通知點進來：打開待辦頁（等網頁載好資料）
+                    v.postDelayed(() -> v.evaluateJavascript("window.ntustNav&&ntustNav('" + pendingTab + "')", null), 1500);
+                    pendingTab = null;
+                }
             }
         });
         // Android 15 起畫面會延伸到狀態列和手勢列底下，留出空間，避免底部導覽列被擋到
@@ -85,6 +92,21 @@ public class MainActivity extends Activity {
         }
         setContentView(root);
         checkUpdate();
+        // 作業提醒：通知權限、每小時背景同步 Moodle
+        Notifier.ensureChannel(this);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
+        SyncJob.schedule(this);
+        new Thread(() -> {
+            new Moodle(this).sync();
+            runOnUiThread(() -> {
+                web.evaluateJavascript("window.ntustMoodleUpdated&&ntustMoodleUpdated()", null);
+                TimetableWidget.renderAll(this);
+            });
+            Notifier.reschedule(this);
+        }).start();
+        pendingTab = getIntent().getStringExtra("tab");
         if (b != null) web.restoreState(b);
         else web.loadUrl(Store.SITE + "/");
     }
@@ -92,7 +114,34 @@ public class MainActivity extends Activity {
     private final class Bridge {
         @JavascriptInterface
         public void save(String json) {
-            if (store.saveLocal(json)) runOnUiThread(() -> TimetableWidget.renderAll(MainActivity.this));
+            if (store.saveLocal(json)) {
+                runOnUiThread(() -> TimetableWidget.renderAll(MainActivity.this));
+                new Thread(() -> Notifier.reschedule(MainActivity.this)).start();
+            }
+        }
+
+        @JavascriptInterface
+        public String moodleItems() { return new Moodle(MainActivity.this).itemsJson(); }
+
+        @JavascriptInterface
+        public String moodleStatus() { return new Moodle(MainActivity.this).statusJson(); }
+
+        @JavascriptInterface
+        public void setMoodleUrl(String u) {
+            new Moodle(MainActivity.this).setUrl(u);
+            refreshMoodle();
+        }
+
+        @JavascriptInterface
+        public void refreshMoodle() {
+            new Thread(() -> {
+                new Moodle(MainActivity.this).sync();
+                Notifier.reschedule(MainActivity.this);
+                runOnUiThread(() -> {
+                    web.evaluateJavascript("window.ntustMoodleUpdated&&ntustMoodleUpdated()", null);
+                    TimetableWidget.renderAll(MainActivity.this);
+                });
+            }).start();
         }
 
         /** 這支 App 的版本號 */
@@ -129,13 +178,20 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         // 先關掉網頁裡開著的畫面（紀錄、群組、帳號、設定、課程詳情），都沒開才離開
-        web.evaluateJavascript("(function(){var o=['#gv','#hv','#av','#setSheet','#modal']"
+        web.evaluateJavascript("(function(){var o=['#gv','#hv','#av','#tv','#setSheet','#modal']"
                 + ".map(function(q){return document.querySelector(q)}).filter(function(e){return e&&!e.hidden});"
                 + "o.forEach(function(e){e.hidden=true});return o.length>0})()", r -> {
             if ("true".equals(r)) return;
             if (web.canGoBack()) web.goBack();
             else finish();
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String tab = intent.getStringExtra("tab");
+        if (tab != null) web.evaluateJavascript("window.ntustNav&&ntustNav('" + tab + "')", null);
     }
 
     @Override

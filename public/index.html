@@ -142,7 +142,7 @@ aside{overflow-y:auto}
   <h1>台科大排課助手</h1>
   <span class="chip" id="who"></span>
   <div class="stat"><span><b id="sCr">0</b>學分</span><span><b id="sN">0</b>門</span><span id="sBadWrap"><b id="sBad">0</b>衝堂</span><span id="sGradWrap" hidden>距畢業<b id="sGrad" style="margin-inline-start:4px">0</b>學分</span></div>
-  <button class="ghostbtn" id="btnHist">修課紀錄</button><button class="ghostbtn" id="btnAcct">登入</button><button class="ghostbtn" id="btnGroup">群組</button><button class="ghostbtn" id="btnReset">重新設定</button><a class="ghostbtn" id="btnApk" href="https://github.com/lily09511/ntust-planner/releases/download/android/ntust-timetable.apk" download title="Android 手機的桌面週課表小工具。下載後安裝，要允許安裝未知來源的應用程式。" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center">下載 Android App</a>
+  <button class="ghostbtn" id="btnTodo">待辦</button><button class="ghostbtn" id="btnHist">修課紀錄</button><button class="ghostbtn" id="btnAcct">登入</button><button class="ghostbtn" id="btnGroup">群組</button><button class="ghostbtn" id="btnReset">重新設定</button><a class="ghostbtn" id="btnApk" href="https://github.com/lily09511/ntust-planner/releases/download/android/ntust-timetable.apk" download title="Android 手機的桌面週課表小工具。下載後安裝，要允許安裝未知來源的應用程式。" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center">下載 Android App</a>
 </header>
 <div class="wrap">
 <aside>
@@ -419,15 +419,59 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 </div>
 <div id="ghost" hidden></div>
 
+
+<div id="tv" hidden>
+<style>
+#tv{position:fixed;inset:0;z-index:56;background:var(--bg);overflow-y:auto}
+#tv .tw{max-width:760px;margin:0 auto;padding:16px 20px 90px;display:grid;gap:18px}
+#tv .htop{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+#tv .htop h2{font-size:26px;margin-inline-end:auto}
+#tdForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;background:var(--soft);border-radius:12px;padding:14px}
+#tdForm label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+#tdForm input,#tdForm select{height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:15px}
+#tdForm .wide{grid-column:1/-1}
+#tdForm .row{display:flex;gap:10px;justify-content:end;grid-column:1/-1}
+.tdl{display:grid;gap:8px}
+.tdi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tdi input[type=checkbox]{width:22px;height:22px}
+.tdi .tt{font-weight:700}.tdi .tm{font-size:13px;color:var(--mute)}
+.tdi .cd{font-size:14px;font-weight:700;color:var(--acc);text-align:end}
+.tdi.soon .cd{color:var(--warn)}.tdi.over{opacity:.6}.tdi.over .cd{color:var(--bad)}.tdi.done{opacity:.5}.tdi.done .tt{text-decoration:line-through}
+.tdi .tag{font-size:12px;padding:1px 6px;border-radius:6px;background:var(--soft);color:var(--mute);margin-inline-end:6px;font-weight:500}
+.tdi .tag.exam{background:color-mix(in srgb,var(--bad) 18%,var(--bg));color:var(--bad)}
+.tdi .tag.moodle{background:color-mix(in srgb,var(--acc) 15%,var(--bg));color:var(--acc)}
+.tdi .acts{grid-column:2/-1;display:flex;gap:8px}
+.tdi .acts button{min-height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:13px}
+#tdMoodle{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+#tdMoodle input{height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:14px;width:100%}
+#tdMoodle .row{display:flex;gap:10px;flex-wrap:wrap}
+</style>
+<div class="tw">
+  <div class="htop"><h2>作業與考試</h2><button class="ghostbtn" id="tdClose">回到排課</button></div>
+  <form id="tdForm">
+    <label>類型<select name="kind"><option value="hw">作業</option><option value="exam">考試</option><option value="other">其他</option></select></label>
+    <label>課程<input type="text" name="course" list="tdCourses" maxlength="40" placeholder="選或打課名"></label>
+    <datalist id="tdCourses"></datalist>
+    <label class="wide">內容<input type="text" name="title" maxlength="60" placeholder="例如：第三章習題、期中考" required></label>
+    <label>日期<input type="date" name="date" required></label>
+    <label>時間<input type="time" name="time" value="23:59"></label>
+    <p class="note wide" id="tdErr" style="margin:0;color:var(--bad)"></p>
+    <div class="row"><button type="button" class="ghostbtn" id="tdCancel" hidden>取消修改</button><button class="primary" id="tdAdd">新增</button></div>
+  </form>
+  <section><h3>還沒做</h3><div class="tdl" id="tdList"></div></section>
+  <details id="tdDoneWrap"><summary>已完成</summary><div class="tdl" id="tdDone" style="margin-top:8px"></div></details>
+  <section id="tdMoodle"></section>
+</div>
+</div>
 <nav id="appNav" hidden aria-label="App 導覽">
 <style>
-#appNav{position:fixed;left:0;right:0;bottom:0;z-index:70;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#appNav{position:fixed;left:0;right:0;bottom:0;z-index:70;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 #appNav button{min-height:58px;border:0;background:none;color:var(--mute);font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 #appNav button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #appNav button[aria-current=true]{color:var(--acc);font-weight:700}
 body.inapp{padding-bottom:60px}
-body.inapp #gv,body.inapp #hv,body.inapp #av{bottom:58px}
-body.inapp #btnHist,body.inapp #btnGroup,body.inapp #btnAcct,body.inapp #btnReset,body.inapp #btnApk{display:none!important}
+body.inapp #gv,body.inapp #hv,body.inapp #av,body.inapp #tv{bottom:58px}
+body.inapp #btnTodo,body.inapp #btnHist,body.inapp #btnGroup,body.inapp #btnAcct,body.inapp #btnReset,body.inapp #btnApk{display:none!important}
 body.inapp:has(#app[hidden]) #appNav{display:none}
 body.inapp:has(#app[hidden]){padding-bottom:0}
 #setSheet{position:fixed;inset:0 0 58px 0;z-index:69;background:var(--bg);overflow-y:auto;padding:28px 20px 24px;display:flex;flex-direction:column;gap:12px}
@@ -444,6 +488,7 @@ body.inapp:has(#app[hidden]){padding-bottom:0}
 #appNav .dot{position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:var(--bad)}
 </style>
 <button data-nav="tt" aria-current="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M9 9v12M15 9v12M8 2v4M16 2v4"/></svg>課表</button>
+<button data-nav="todo"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>待辦</button>
 <button data-nav="hist"><svg viewBox="0 0 24 24"><path d="M4 4h12l4 4v12H4z"/><path d="M8 11h8M8 15h8M8 7h4"/></svg>紀錄</button>
 <button data-nav="group"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/></svg>群組</button>
 <button data-nav="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
@@ -1198,7 +1243,7 @@ const aSaveAcc=()=>{try{ACC?localStorage.setItem(AKEY,JSON.stringify(ACC)):local
 const aApi=(path,opt={})=>fetch('/api/account/'+path,{...opt,headers:{'Content-Type':'application/json',...(ACC?{Authorization:'Bearer '+ACC.token}:{})}}).then(async r=>{let j={};try{j=await r.json()}catch(e){}if(r.status===401&&path==='data'){ACC=null;aSaveAcc();aBtn()}if(!r.ok)throw new Error(j.error||('連線失敗（'+r.status+'）'));return j});
 /* 給手機桌面小工具的課表摘要：[課名, 教室, 時段, 顏色] */
 const ttOf=()=>VIEW?viewItems(VIEW).filter(c=>c.sl.length).map(c=>[c.name,c.room||'',c.sl.map(s=>s.k),c.col]):S.picked.map(id=>C[id]).filter(c=>c&&c.sl.length).map(c=>[c.name,c.room||'',c.sl.map(s=>s.k),c.col]);
-const aData=()=>{const {terms,view,profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,hist,engTest,custom,widget}=S;return{terms,view,profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,engTest,custom,widget:!!widget,...(widget&&DATA?{tt:ttOf(),ttSem:VIEW||DATA.sem}:{}),...(histSync?{hist}:{})}};
+const aData=()=>{const {todos,todoDone,terms,view,profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,hist,engTest,custom,widget}=S;return{todos,todoDone,terms,view,profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,engTest,custom,widget:!!widget,...(widget&&DATA?{tt:ttOf(),ttSem:VIEW||DATA.sem}:{}),...(histSync?{hist}:{})}};
 function aBtn(){$('#btnAcct').textContent=ACC?ACC.name+'（已登入）':'登入'}
 function aQueue(){if(!ACC||aApplying)return;clearTimeout(aTimer);aTimer=setTimeout(aPush,1500)}
 function aPush(){if(!ACC)return;const body=JSON.stringify({data:aData()});if(body===aLast)return;
@@ -1344,12 +1389,13 @@ if(window.NtustApp){
   document.body.classList.add('inapp');$('#appNav').hidden=false;
   if(typeof NtustApp.openSettings==='function')$('#setSheet [data-set=widget]').hidden=false;
   const navSet=n=>$('#appNav').querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===n)),
-    closeAll=()=>{['#gv','#hv','#av','#setSheet'].forEach(q=>{const e=$(q);if(e)e.hidden=true});if(!$('#modal').hidden)closeModal()};
+    closeAll=()=>{['#gv','#hv','#av','#tv','#setSheet'].forEach(q=>{const e=$(q);if(e)e.hidden=true});if(!$('#modal').hidden)closeModal()};
   $('#appNav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(!b)return;const n=b.dataset.nav;
     if(n==='set'&&!$('#setSheet').hidden){closeAll();navSet('tt');return}
     closeAll();navSet(n);
     if(n==='tt')scrollTo({top:0,behavior:'smooth'});
     if(n==='hist')hOpen();
+    if(n==='todo')tdOpen();
     if(n==='group')gOpen();
     if(n==='set')$('#setSheet').hidden=false;
   });
@@ -1373,12 +1419,67 @@ if(window.NtustApp){
       ntustUpdate()});
     ntustUpdate();
   }
+  window.ntustNav=n=>$(`#appNav [data-nav=${n}]`)?.click();
   /* 紀錄、群組畫面用自己的關閉鈕關掉時，導覽列回到課表 */
-  new MutationObserver(()=>{if($('#gv').hidden&&$('#hv').hidden&&$('#setSheet').hidden)navSet('tt')}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
+  new MutationObserver(()=>{if($('#gv').hidden&&$('#hv').hidden&&$('#tv').hidden&&$('#setSheet').hidden)navSet('tt')}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
 }
 
+
+/* ---------- 待辦：作業、考試倒數 ----------
+   手動新增的存在 S.todos；Moodle 行事曆的由 Android App 每小時讀取（NtustApp.moodleItems），打勾狀態存在 S.todoDone */
+const TK={hw:'作業',exam:'考試',other:'其他'},WD='日一二三四五六';
+const hasMoodle=()=>!!(window.NtustApp&&typeof NtustApp.moodleItems==='function');
+function moodleItems(){try{return hasMoodle()?JSON.parse(NtustApp.moodleItems()||'[]'):[]}catch(e){return[]}}
+function allTodos(){const dn=S.todoDone||{};
+  const m=moodleItems().map(x=>({id:'m:'+x.uid,kind:'hw',title:x.title,course:x.course||'',due:x.due,src:'moodle',done:!!dn['m:'+x.uid]}));
+  return[...(S.todos||[]).map(x=>({...x,src:'me'})),...m].sort((a,b)=>a.due-b.due)}
+function leftTxt(ms){const a=Math.abs(ms),d=Math.floor(a/864e5),h=Math.floor(a%864e5/36e5),mi=Math.floor(a%36e5/6e4);
+  const t=d?`${d} 天 ${h} 小時`:h?`${h} 小時 ${mi} 分`:`${mi} 分鐘`;return ms<0?`過期 ${t}`:`還剩 ${t}`}
+function dueTxt(t){const d=new Date(t);return`${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
+let tdEditId=null,tdTimer=0;
+function tdOpen(){$('#tv').hidden=false;tdFill();tdRender();clearInterval(tdTimer);tdTimer=setInterval(()=>{if($('#tv').hidden)clearInterval(tdTimer);else tdRender()},30000)}
+function tdFill(){const names=new Set();(VIEW?viewItems(VIEW):S.picked.map(id=>C[id]).filter(Boolean)).forEach(c=>names.add(c.name));
+  $('#tdCourses').innerHTML=[...names].map(n=>`<option value="${esc(n)}">`).join('');
+  const f=$('#tdForm');if(!f.date.value){const d=new Date(Date.now()+7*864e5);f.date.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}}
+function tdRow(x,now){const ms=x.due-now,cls=x.done?'done':ms<0?'over':ms<864e5?'soon':'';
+  return`<div class="tdi ${cls}"><input type="checkbox" data-tdone="${esc(x.id)}" ${x.done?'checked':''} aria-label="完成"><div><div class="tt"><span class="tag ${x.kind}">${TK[x.kind]||'作業'}</span>${x.src==='moodle'?'<span class="tag moodle">Moodle</span>':''}${esc(x.title)}</div><div class="tm">${esc(x.course||'')}${x.course?' · ':''}${dueTxt(x.due)}</div></div><div class="cd">${x.done?'已完成':leftTxt(ms)}</div>${x.src==='me'?`<div class="acts"><button data-tedit="${esc(x.id)}">修改</button><button data-tdel="${esc(x.id)}">刪除</button></div>`:''}</div>`}
+function tdRender(){const now=Date.now(),all=allTodos(),open=all.filter(x=>!x.done),done=all.filter(x=>x.done).reverse();
+  $('#tdList').innerHTML=open.length?open.map(x=>tdRow(x,now)).join(''):'<p class="note">沒有待辦，可以在上面新增作業或考試。</p>';
+  $('#tdDone').innerHTML=done.map(x=>tdRow(x,now)).join('')||'<p class="note">還沒有完成的項目。</p>';
+  const M=$('#tdMoodle');
+  if(hasMoodle()){let st={};try{st=JSON.parse(NtustApp.moodleStatus()||'{}')}catch(e){}
+    M.innerHTML=`<h3 style="margin:0">Moodle 行事曆</h3><p class="note" style="margin:0">${st.url?`已連結 · ${st.at?'最後更新 '+dueTxt(st.at):'還沒讀到'} · ${st.n||0} 項${st.err?' · <span style="color:var(--bad)">'+esc(st.err)+'</span>':''}`:'到台科 Moodle 的「行事曆」→「匯出行事曆」，選「所有課程」和「最近及接下來 60 天」，按「取得行事曆網址」，把網址貼在下面。App 每小時會自動讀一次作業截止時間。'}</p>
+      <input type="url" id="tdMUrl" placeholder="https://moodle2.ntust.edu.tw/calendar/export_execute.php?..." value="${esc(st.url||'')}">
+      <div class="row"><button class="primary" id="tdMSave">${st.url?'更新網址並重新讀取':'連結 Moodle'}</button>${st.url?'<button class="ghostbtn" id="tdMNow">立即重新讀取</button><button class="ghostbtn" id="tdMOff">取消連結</button>':''}</div>
+      <p class="note" style="margin:0">這個網址只能讀行事曆，不能登入或改東西，只存在你的手機裡。</p>`}
+  else M.innerHTML='<h3 style="margin:0">Moodle 行事曆</h3><p class="note" style="margin:0">在 Android App 裡可以連結 Moodle 行事曆，自動抓作業截止時間。電腦版只能手動新增。</p>';
+}
+$('#btnTodo').addEventListener('click',tdOpen);
+$('#tdClose').addEventListener('click',()=>{$('#tv').hidden=true;render()});
+$('#tdForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target,title=f.title.value.trim();
+  if(!title){$('#tdErr').textContent='請填內容。';return}if(!f.date.value){$('#tdErr').textContent='請選日期。';return}
+  const due=new Date(f.date.value+'T'+(f.time.value||'23:59')).getTime();if(isNaN(due)){$('#tdErr').textContent='日期或時間不對。';return}
+  const old=(S.todos||[]).find(x=>x.id===tdEditId);
+  const y={id:tdEditId||'t'+Date.now().toString(36),kind:f.kind.value,course:f.course.value.trim(),title,due,done:old?.done||false};
+  S.todos=[...(S.todos||[]).filter(x=>x.id!==y.id),y];save();
+  tdEditId=null;f.title.value='';$('#tdErr').textContent='';$('#tdAdd').textContent='新增';$('#tdCancel').hidden=true;tdRender();say(`已${old?'更新':'新增'}「${title}」`)});
+$('#tdCancel').addEventListener('click',()=>{tdEditId=null;$('#tdForm').title.value='';$('#tdAdd').textContent='新增';$('#tdCancel').hidden=true});
+$('#tv').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-tedit]'),dl=e.target.closest('[data-tdel]');
+  if(ed){const x=(S.todos||[]).find(v=>v.id===ed.dataset.tedit);if(!x)return;const f=$('#tdForm'),d=new Date(x.due);tdEditId=x.id;
+    f.kind.value=x.kind;f.course.value=x.course;f.title.value=x.title;f.date.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;f.time.value=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    $('#tdAdd').textContent='儲存修改';$('#tdCancel').hidden=false;f.scrollIntoView({behavior:'smooth'});f.title.focus()}
+  if(dl){const x=(S.todos||[]).find(v=>v.id===dl.dataset.tdel);if(!x||!confirm(`刪除「${x.title}」？`))return;S.todos=S.todos.filter(v=>v.id!==x.id);save();tdRender()}
+  if(e.target.id==='tdMSave'){const u=$('#tdMUrl').value.trim();if(!/^https:\/\/\S+$/.test(u)){alert('請貼上 Moodle 匯出行事曆的網址（https:// 開頭）。');return}NtustApp.setMoodleUrl(u);tdRender()}
+  if(e.target.id==='tdMNow'){NtustApp.refreshMoodle();tdRender()}
+  if(e.target.id==='tdMOff'&&confirm('取消連結 Moodle？已經抓到的作業會從清單移除。')){NtustApp.setMoodleUrl('');tdRender()}
+});
+$('#tv').addEventListener('change',e=>{const c=e.target.closest('[data-tdone]');if(!c)return;const id=c.dataset.tdone;
+  if(id.startsWith('m:')){S.todoDone={...(S.todoDone||{}),[id]:c.checked}}else S.todos=(S.todos||[]).map(x=>x.id===id?{...x,done:c.checked}:x);save();tdRender()});
+window.ntustMoodleUpdated=()=>{if(!$('#tv').hidden)tdRender()};
+
 /* ---------- Android App：課表有變動就交給 App，給桌面小工具用 ---------- */
-if(window.NtustApp&&typeof NtustApp.save==='function'){let last='';setInterval(()=>{try{if(!DATA||!S.profile)return;const o={name:ACC?.name||'',sem:VIEW||DATA.sem||'',source:'app',items:ttOf().map(x=>({n:x[0],r:x[1],k:x[2],c:x[3]}))};const t=JSON.stringify(o);if(t!==last){last=t;NtustApp.save(t)}}catch(e){}},2000)}
+if(window.NtustApp&&typeof NtustApp.save==='function'){let last='';setInterval(()=>{try{if(!DATA||!S.profile)return;const o={todos:(S.todos||[]).filter(x=>!x.done).map(x=>({t:x.title,c:x.course,d:x.due,k:x.kind})),doneM:Object.keys(S.todoDone||{}).filter(k=>S.todoDone[k]).map(k=>k.slice(2)),name:ACC?.name||'',sem:VIEW||DATA.sem||'',source:'app',items:ttOf().map(x=>({n:x[0],r:x[1],k:x[2],c:x[3]}))};const t=JSON.stringify(o);if(t!==last){last=t;NtustApp.save(t)}}catch(e){}},2000)}
 }
 </script>
 </body>
