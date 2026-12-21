@@ -9,7 +9,15 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.Window;
 import android.view.WindowInsets;
-import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.view.View;
+import android.util.TypedValue;
+import android.graphics.Color;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import android.graphics.Insets;
 import android.os.Build;
 import android.webkit.JavascriptInterface;
@@ -32,6 +40,7 @@ public class MainActivity extends Activity {
             "var s=JSON.stringify(o);if(s!==window.__ttLast){window.__ttLast=s;NtustApp.save(s)}}catch(e){}},2000)})();";
 
     private WebView web;
+    private TextView updateBar;
     private Store store;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -67,8 +76,10 @@ public class MainActivity extends Activity {
             }
         });
         // Android 15 起畫面會延伸到狀態列和手勢列底下，留出空間，避免底部導覽列被擋到
-        FrameLayout root = new FrameLayout(this);
-        root.addView(web);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.addView(updateBar = makeUpdateBar(), new LinearLayout.LayoutParams(-1, -2));
+        root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1f));
         if (Build.VERSION.SDK_INT >= 30) {
             root.setOnApplyWindowInsetsListener((v, in) -> {
                 Insets bars = in.getInsets(WindowInsets.Type.systemBars());
@@ -78,6 +89,7 @@ public class MainActivity extends Activity {
             });
         }
         setContentView(root);
+        checkUpdate();
         if (b != null) web.restoreState(b);
         else web.loadUrl(Store.SITE + "/");
     }
@@ -116,5 +128,51 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         TimetableWidget.renderAll(this);
+    }
+
+    /** 有新版 App 時，畫面最上面出現一條提示，點了下載新版。 */
+    private TextView makeUpdateBar() {
+        TextView t = new TextView(this);
+        int p = Math.round(12 * getResources().getDisplayMetrics().density);
+        t.setPadding(p, p, p, p);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        t.setTextColor(Color.WHITE);
+        t.setBackgroundColor(0xFF0B5D63);
+        t.setVisibility(View.GONE);
+        t.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
+                        "https://github.com/lily09511/ntust-planner/releases/download/" + BuildConfig.RELEASE_TAG + "/ntust-timetable.apk")));
+            } catch (ActivityNotFoundException ignored) { }
+            t.setVisibility(View.GONE);
+        });
+        return t;
+    }
+
+    private void checkUpdate() {
+        new Thread(() -> {
+            HttpURLConnection con = null;
+            try {
+                con = (HttpURLConnection) new URL("https://github.com/lily09511/ntust-planner/releases/download/"
+                        + BuildConfig.RELEASE_TAG + "/version.txt").openConnection();
+                con.setConnectTimeout(8000);
+                con.setReadTimeout(8000);
+                con.setInstanceFollowRedirects(true);
+                if (con.getResponseCode() != 200) return;
+                BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream()));
+                int latest = Integer.parseInt(r.readLine().trim());
+                r.close();
+                if (latest > BuildConfig.VERSION_CODE) {
+                    runOnUiThread(() -> {
+                        updateBar.setText("有新版本的 App（1." + latest + "），點這裡下載安裝");
+                        updateBar.setVisibility(View.VISIBLE);
+                    });
+                }
+            } catch (Exception ignored) {
+                // 沒網路或還沒有版本資訊就不提示
+            } finally {
+                if (con != null) con.disconnect();
+            }
+        }).start();
     }
 }

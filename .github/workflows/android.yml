@@ -49,10 +49,12 @@ jobs:
           VERSION_NAME: "1.${{ github.run_number }}"
         run: |
           if [ "$GITHUB_REF_NAME" != "main" ]; then
+            export RELEASE_TAG=android-test
             export SITE_URL="https://$(echo "$GITHUB_REF_NAME" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]/-/g').ntust-planner.pages.dev"
           fi
           gradle --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/ntust-timetable.apk"
+          echo "${{ github.run_number }}" > "$GITHUB_WORKSPACE/version.txt"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -66,5 +68,5 @@ jobs:
           if [ "$GITHUB_REF_NAME" = "main" ]; then TAG=android; TITLE="台科課表 Android App"; PRE=""
           else TAG=android-test; TITLE="台科課表 Android App（測試版：$GITHUB_REF_NAME）"; PRE="--prerelease"; fi
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$TAG" ntust-timetable.apk --target "$GITHUB_SHA" --title "$TITLE" $PRE \
+          gh release create "$TAG" ntust-timetable.apk version.txt --target "$GITHUB_SHA" --title "$TITLE" $PRE \
             --notes "版本 1.${{ github.run_number }}。在 Android 手機下載 ntust-timetable.apk 安裝（要允許安裝未知來源的應用程式）。"
