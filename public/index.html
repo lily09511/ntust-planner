@@ -422,7 +422,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 #appNav button[aria-current=true]{color:var(--acc);font-weight:700}
 body.inapp{padding-bottom:60px}
 body.inapp #gv,body.inapp #hv,body.inapp #av{bottom:58px}
-body.inapp #btnHist,body.inapp #btnGroup,body.inapp #btnAcct,body.inapp #btnReset,body.inapp #btnApk{display:none}
+body.inapp #btnHist,body.inapp #btnGroup,body.inapp #btnAcct,body.inapp #btnReset,body.inapp #btnApk{display:none!important}
 body.inapp:has(#app[hidden]) #appNav{display:none}
 body.inapp:has(#app[hidden]){padding-bottom:0}
 #setSheet{position:fixed;left:0;right:0;bottom:58px;z-index:69;background:var(--bg);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 24px rgb(0 0 0/.15);padding:16px 16px 20px;display:grid;gap:10px}
@@ -1233,7 +1233,6 @@ function start(d){
   }).catch(()=>{$('#loadNote').textContent='課程資料載入失敗，請重新整理。'});
 }
 H?.ready?H.ready(start):start(H?.data??{});
-}
 
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))$('#btnApk').remove();
 
@@ -1289,6 +1288,10 @@ if(window.NtustApp){
   });
   /* 紀錄、群組畫面用自己的關閉鈕關掉時，導覽列回到課表 */
   new MutationObserver(()=>{if($('#gv').hidden&&$('#hv').hidden&&$('#setSheet').hidden)navSet('tt')}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
+}
+
+/* ---------- Android App：課表有變動就交給 App，給桌面小工具用 ---------- */
+if(window.NtustApp&&typeof NtustApp.save==='function'){let last='';setInterval(()=>{try{if(!DATA||!S.profile)return;const o={name:ACC?.name||'',sem:DATA.sem||'',source:'app',items:ttOf().map(x=>({n:x[0],r:x[1],k:x[2],c:x[3]}))};const t=JSON.stringify(o);if(t!==last){last=t;NtustApp.save(t)}}catch(e){}},2000)}
 }
 </script>
 </body>
