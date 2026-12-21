@@ -215,20 +215,28 @@ final class Renderer {
             float iw = x1 - x0 - 4 * u, ih = y1 - y0 - 4 * u;
             if (iw < 4 * u || ih < name.getTextSize()) continue;
             // 格子裡依序放：課名、上課時間（幾點到幾點）、教室，放不下就省略後面的
-            String time = TIMES[r.from] + "–" + ENDS[Math.min(rows, r.from + r.len) - 1];
+            String t0 = TIMES[r.from], t1 = ENDS[Math.min(rows, r.from + r.len) - 1];
+            String time = t0 + "–" + t1;
+            int tl = 1;
+            if (room.measureText(time) > iw) { time = t0 + "–\n" + t1; tl = 2; } // 一行放不下就分兩行
             float sh = room.getFontSpacing(), lh = name.getFontSpacing();
-            int extra = (int) Math.max(0, Math.min(r.room.isEmpty() ? 1 : 2, (ih - lh) / sh));
-            int nameLines = Math.max(1, (int) ((ih - extra * sh) / lh));
+            // 課名至少一行，剩下的高度先給時間、再給教室
+            int left2 = (int) Math.max(0, (ih - lh) / sh);
+            int timeLines = left2 >= tl ? tl : 0;
+            int roomLines = (!r.room.isEmpty() && left2 - timeLines >= 1) ? 1 : 0;
+            int nameLines = Math.max(1, (int) ((ih - (timeLines + roomLines) * sh) / lh));
             StaticLayout sl = layout(r.name, name, (int) iw, nameLines);
             cv.save();
             cv.translate(x0 + 2 * u, y0 + 2 * u);
             sl.draw(cv);
             float used = sl.getHeight();
-            if (extra >= 1 && used + sh <= ih + 1) {
+            if (timeLines > 0 && used + timeLines * sh <= ih + 1) {
                 cv.translate(0, used);
-                layout(time, room, (int) iw, 1).draw(cv);
-                if (extra >= 2 && used + 2 * sh <= ih + 1) {
-                    cv.translate(0, sh);
+                StaticLayout tlay = layout(time, room, (int) iw, timeLines);
+                tlay.draw(cv);
+                used += tlay.getHeight();
+                if (roomLines > 0 && used + sh <= ih + 1) {
+                    cv.translate(0, tlay.getHeight());
                     layout(r.room, room, (int) iw, 1).draw(cv);
                 }
             }
