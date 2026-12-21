@@ -51,6 +51,38 @@ final class Todos {
         return out;
     }
 
+    /** 小貓咪心情：0 飽、1 有點餓（3 天內）、2 好餓（1 天內）、3 餓扁（有過期）、4 剛吃魚乾、5 剛吃罐頭 */
+    static int catMood(Context ctx) {
+        long now = System.currentTimeMillis();
+        JSONObject data = new Store(ctx).cached();
+        if (data != null) {
+            long at = data.optLong("catAt");
+            if (data.optInt("catCan") == 1 && now - at < 3 * 3600000L) return 5;
+            if (now - at < 3600000L) return 4;
+        }
+        long min = Long.MAX_VALUE;
+        Set<String> doneM = new HashSet<>();
+        if (data != null) {
+            JSONArray dm = data.optJSONArray("doneM");
+            if (dm != null) for (int i = 0; i < dm.length(); i++) doneM.add(dm.optString(i));
+            JSONArray ts = data.optJSONArray("todos");
+            if (ts != null) for (int i = 0; i < ts.length(); i++) {
+                JSONObject t = ts.optJSONObject(i);
+                if (t != null) min = Math.min(min, t.optLong("d", Long.MAX_VALUE));
+            }
+        }
+        try {
+            JSONArray ms = new JSONArray(new Moodle(ctx).itemsJson());
+            for (int i = 0; i < ms.length(); i++) {
+                JSONObject m = ms.optJSONObject(i);
+                if (m != null && !doneM.contains(m.optString("uid"))) min = Math.min(min, m.optLong("due", Long.MAX_VALUE));
+            }
+        } catch (Exception ignored) { }
+        if (min == Long.MAX_VALUE) return 0;
+        long left = min - now;
+        return left < 0 ? 3 : left < 86400000L ? 2 : left < 3 * 86400000L ? 1 : 0;
+    }
+
     /** 例如「3天」「5小時」「20分」 */
     static String left(long ms) {
         long m = Math.max(0, ms / 60000);

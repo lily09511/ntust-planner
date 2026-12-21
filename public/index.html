@@ -445,9 +445,21 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 #tdMoodle{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
 #tdMoodle input{height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:14px;width:100%}
 #tdMoodle .row{display:flex;gap:10px;flex-wrap:wrap}
+#catBox{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center;background:var(--soft);border-radius:16px;padding:12px 16px}
+#catBox svg{width:132px;height:120px;overflow:visible}
+#catBox .cs{font-weight:700;font-size:17px}#catBox .cn{font-size:13px;color:var(--mute);margin:4px 0 10px}
+#catBox .cb{display:flex;gap:8px;flex-wrap:wrap}
+#catBox .cb button{min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:14px}
+#catBox .cb button:disabled{opacity:.45}
+.catBody{transform-origin:66px 110px;animation:catB 3s ease-in-out infinite}
+.m1 .catBody{animation-duration:1.6s}.m2 .catBody{animation:catS .35s ease-in-out infinite}.m3 .catBody{animation:none;transform:scaleY(.94)}
+.m4 .catBody{animation:catJ .6s ease-in-out 3}.m5 .catBody{animation:catJ .5s ease-in-out infinite}
+@keyframes catB{50%{transform:scaleY(1.03)}}@keyframes catS{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}@keyframes catJ{50%{transform:translateY(-10px)}}
+@media (prefers-reduced-motion:reduce){.catBody{animation:none!important}}
 </style>
 <div class="tw">
   <div class="htop"><h2>作業與考試</h2><button class="ghostbtn" id="tdClose">回到排課</button></div>
+  <section id="catBox"></section>
   <form id="tdForm">
     <label>類型<select name="kind"><option value="hw">作業</option><option value="exam">考試</option><option value="other">其他</option></select></label>
     <label>課程<input type="text" name="course" list="tdCourses" maxlength="40" placeholder="選或打課名"></label>
@@ -1243,7 +1255,7 @@ const aSaveAcc=()=>{try{ACC?localStorage.setItem(AKEY,JSON.stringify(ACC)):local
 const aApi=(path,opt={})=>fetch('/api/account/'+path,{...opt,headers:{'Content-Type':'application/json',...(ACC?{Authorization:'Bearer '+ACC.token}:{})}}).then(async r=>{let j={};try{j=await r.json()}catch(e){}if(r.status===401&&path==='data'){ACC=null;aSaveAcc();aBtn()}if(!r.ok)throw new Error(j.error||('連線失敗（'+r.status+'）'));return j});
 /* 給手機桌面小工具的課表摘要：[課名, 教室, 時段, 顏色] */
 const ttOf=()=>VIEW?viewItems(VIEW).filter(c=>c.sl.length).map(c=>[c.name,c.room||'',c.sl.map(s=>s.k),c.col]):S.picked.map(id=>C[id]).filter(c=>c&&c.sl.length).map(c=>[c.name,c.room||'',c.sl.map(s=>s.k),c.col]);
-const aData=()=>{const {todos,todoDone,terms,view,profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,hist,engTest,custom,widget}=S;return{todos,todoDone,terms,view,profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,engTest,custom,widget:!!widget,...(widget&&DATA?{tt:ttOf(),ttSem:VIEW||DATA.sem}:{}),...(histSync?{hist}:{})}};
+const aData=()=>{const {cat,todos,todoDone,terms,view,profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,hist,engTest,custom,widget}=S;return{cat,todos,todoDone,terms,view,profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,engTest,custom,widget:!!widget,...(widget&&DATA?{tt:ttOf(),ttSem:VIEW||DATA.sem}:{}),...(histSync?{hist}:{})}};
 function aBtn(){$('#btnAcct').textContent=ACC?ACC.name+'（已登入）':'登入'}
 function aQueue(){if(!ACC||aApplying)return;clearTimeout(aTimer);aTimer=setTimeout(aPush,1500)}
 function aPush(){if(!ACC)return;const body=JSON.stringify({data:aData()});if(body===aLast)return;
@@ -1443,7 +1455,40 @@ function tdFill(){const names=new Set();(VIEW?viewItems(VIEW):S.picked.map(id=>C
   const f=$('#tdForm');if(!f.date.value){const d=new Date(Date.now()+7*864e5);f.date.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}}
 function tdRow(x,now){const ms=x.due-now,cls=x.done?'done':ms<0?'over':ms<864e5?'soon':'';
   return`<div class="tdi ${cls}"><input type="checkbox" data-tdone="${esc(x.id)}" ${x.done?'checked':''} aria-label="完成"><div><div class="tt"><span class="tag ${x.kind}">${TK[x.kind]||'作業'}</span>${x.src==='moodle'?'<span class="tag moodle">Moodle</span>':''}${esc(x.title)}</div><div class="tm">${esc(x.course||'')}${x.course?' · ':''}${dueTxt(x.due)}</div></div><div class="cd">${x.done?'已完成':leftTxt(ms)}</div>${x.src==='me'?`<div class="acts"><button data-tedit="${esc(x.id)}">修改</button><button data-tdel="${esc(x.id)}">刪除</button></div>`:''}</div>`}
-function tdRender(){const now=Date.now(),all=allTodos(),open=all.filter(x=>!x.done),done=all.filter(x=>x.done).reverse();
+/* ---------- 小貓咪：完成待辦得到魚乾（提前 3 天以上完成得到罐頭），截止日越近越餓 ---------- */
+const catS=()=>S.cat||(S.cat={rw:{},at:0,n:0});
+function catMood(now){const c=catS();if(c.can&&now-(c.at||0)<3*36e5)return 5;if(now-(c.at||0)<36e5)return 4;
+  const open=allTodos().filter(x=>!x.done);if(!open.length)return 0;const ms=Math.min(...open.map(x=>x.due))-now;
+  return ms<0?3:ms<864e5?2:ms<3*864e5?1:0}
+const CATTXT=['吃飽飽，心情很好','有點餓了，3 天內有東西要交','好餓！明天前有東西要交','餓扁了…有東西已經過期','好吃！謝謝你','罐頭！超開心，最愛你了'];
+function catSvg(m){const eyes=m===5?'<path d="M46 64q8-10 16 0M72 64q8-10 16 0" stroke="#3b2f2f" stroke-width="3.4" fill="none" stroke-linecap="round"/>':m===0||m===4?'<path d="M48 62q6-6 12 0M74 62q6-6 12 0" stroke="#3b2f2f" stroke-width="3" fill="none" stroke-linecap="round"/>'
+  :m===3?'<path d="M47 60l12 4M47 66l12-2M87 60l-12 4M87 66l-12-2" stroke="#3b2f2f" stroke-width="3" stroke-linecap="round"/>'
+  :`<circle cx="54" cy="62" r="${m===2?7:5.5}" fill="#3b2f2f"/><circle cx="80" cy="62" r="${m===2?7:5.5}" fill="#3b2f2f"/><circle cx="56" cy="59.5" r="2" fill="#fff"/><circle cx="82" cy="59.5" r="2" fill="#fff"/>`;
+  const mouth=m===5?'<path d="M59 73q8 12 16 0z" fill="#7a2e3a"/>':m===0||m===4?'<path d="M61 74q3 4 6 0q3 4 6 0" stroke="#3b2f2f" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+  :m===1?'<path d="M62 76q5-3 10 0" stroke="#3b2f2f" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+  :m===2?'<ellipse cx="67" cy="77" rx="5" ry="6" fill="#7a2e3a"/>':'<path d="M61 78q6-4 12 0" stroke="#3b2f2f" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+  const extra=m===2?'<path d="M98 34q4 8 0 11q-4-3 0-11z" fill="#6cb4ee"/><text x="104" y="30" font-size="18" font-weight="700" fill="#e5484d">!!</text>'
+  :m===5?'<path d="M100 30c-3-5-10-2-6 4l6 5 6-5c4-6-3-9-6-4zM24 26c-3-4-8-1-5 3l5 4 5-4c3-4-2-7-5-3zM112 50c-2-3-6-1-4 2l4 3 4-3c2-3-2-5-4-2z" fill="#e5484d"/><text x="18" y="52" font-size="14" fill="#f5b301">✦</text>'
+  :m===4?'<path d="M100 30c-3-5-10-2-6 4l6 5 6-5c4-6-3-9-6-4z" fill="#e5484d"/>'
+  :m===3?'<path d="M50 70q-2 6 1 9" stroke="#6cb4ee" stroke-width="3" fill="none" stroke-linecap="round"/>':'';
+  const bowl=`<path d="M92 104h34l-4 10h-26z" fill="#c9a27e"/>${m===5?'<rect x="98" y="94" width="22" height="11" rx="2" fill="#9db4c8"/><rect x="98" y="97" width="22" height="4" fill="#e5484d"/>':m===4||m===0?'<path d="M98 104q4-6 8 0q4-6 8 0q4-6 8 0" fill="#f2b880"/>':''}`;
+  return`<svg viewBox="0 0 132 120" class="m${m}" aria-hidden="true"><g class="catBody">
+    <path d="M30 116c-14-2-10-20 4-16" stroke="#f0a35e" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <ellipse cx="66" cy="96" rx="30" ry="${m===3?16:20}" fill="#f6b26b"/>
+    <path d="M36 46l4-26 18 14zM98 46l-4-26-18 14z" fill="#f6b26b"/><path d="M41 40l2-13 9 8zM93 40l-2-13-9 8z" fill="#f7c9c9"/>
+    <ellipse cx="67" cy="62" rx="33" ry="27" fill="#f9c282"/>
+    <path d="M60 38l7 8 7-8" stroke="#e8954a" stroke-width="3" fill="none"/>
+    ${eyes}<path d="M64 69h6l-3 3z" fill="#e98a9a"/>${mouth}
+    <ellipse cx="44" cy="72" rx="5" ry="3" fill="#f7a8a8" opacity=".6"/><ellipse cx="90" cy="72" rx="5" ry="3" fill="#f7a8a8" opacity=".6"/>
+    <path d="M30 66h12M30 72l12-2M104 66H92M104 72l-12-2" stroke="#b07b50" stroke-width="1.4"/>
+    ${extra}</g>${bowl}</svg>`}
+function catRender(now){const c=catS(),m=catMood(now),food=Object.values(c.rw).filter(v=>!v.fed),fi=food.filter(v=>v.t==='fish').length,ca=food.filter(v=>v.t==='can').length;
+  $('#catBox').innerHTML=`${catSvg(m)}<div><div class="cs">${CATTXT[m]}</div><div class="cn">做完一項待辦得到一條魚乾，提前 3 天以上做完得到罐頭。已經餵了 ${c.n||0} 次。</div>
+    <div class="cb"><button data-feed="fish" ${fi?'':'disabled'}>餵魚乾 ×${fi}</button><button data-feed="can" ${ca?'':'disabled'}>餵罐頭 ×${ca}</button></div></div>`}
+function catEarn(x,done){const c=catS(),r=c.rw[x.id];
+  if(done){if(!r){c.rw[x.id]={t:x.due-Date.now()>=3*864e5?'can':'fish',fed:false};say(c.rw[x.id].t==='can'?'提前做完！得到一個罐頭 🥫':'做完了！得到一條魚乾 🐟')}}
+  else if(r&&!r.fed)delete c.rw[x.id]}
+function tdRender(){const now=Date.now(),all=allTodos(),open=all.filter(x=>!x.done),done=all.filter(x=>x.done).reverse();catRender(now);
   $('#tdList').innerHTML=open.length?open.map(x=>tdRow(x,now)).join(''):'<p class="note">沒有待辦，可以在上面新增作業或考試。</p>';
   $('#tdDone').innerHTML=done.map(x=>tdRow(x,now)).join('')||'<p class="note">還沒有完成的項目。</p>';
   const M=$('#tdMoodle');
@@ -1465,7 +1510,8 @@ $('#tdForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target,t
   tdEditId=null;f.title.value='';$('#tdErr').textContent='';$('#tdAdd').textContent='新增';$('#tdCancel').hidden=true;tdRender();say(`已${old?'更新':'新增'}「${title}」`)});
 $('#tdCancel').addEventListener('click',()=>{tdEditId=null;$('#tdForm').title.value='';$('#tdAdd').textContent='新增';$('#tdCancel').hidden=true});
 $('#tv').addEventListener('click',e=>{
-  const ed=e.target.closest('[data-tedit]'),dl=e.target.closest('[data-tdel]');
+  const ed=e.target.closest('[data-tedit]'),dl=e.target.closest('[data-tdel]'),fd=e.target.closest('[data-feed]');
+  if(fd){const c=catS(),k=Object.keys(c.rw).find(k=>!c.rw[k].fed&&c.rw[k].t===fd.dataset.feed);if(!k)return;c.rw[k].fed=true;c.at=Date.now();c.can=fd.dataset.feed==='can';c.n=(c.n||0)+1;save();tdRender();return}
   if(ed){const x=(S.todos||[]).find(v=>v.id===ed.dataset.tedit);if(!x)return;const f=$('#tdForm'),d=new Date(x.due);tdEditId=x.id;
     f.kind.value=x.kind;f.course.value=x.course;f.title.value=x.title;f.date.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;f.time.value=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
     $('#tdAdd').textContent='儲存修改';$('#tdCancel').hidden=false;f.scrollIntoView({behavior:'smooth'});f.title.focus()}
@@ -1475,11 +1521,12 @@ $('#tv').addEventListener('click',e=>{
   if(e.target.id==='tdMOff'&&confirm('取消連結 Moodle？已經抓到的作業會從清單移除。')){NtustApp.setMoodleUrl('');tdRender()}
 });
 $('#tv').addEventListener('change',e=>{const c=e.target.closest('[data-tdone]');if(!c)return;const id=c.dataset.tdone;
+  const it=allTodos().find(x=>x.id===id);if(it)catEarn(it,c.checked);
   if(id.startsWith('m:')){S.todoDone={...(S.todoDone||{}),[id]:c.checked}}else S.todos=(S.todos||[]).map(x=>x.id===id?{...x,done:c.checked}:x);save();tdRender()});
 window.ntustMoodleUpdated=()=>{if(!$('#tv').hidden)tdRender()};
 
 /* ---------- Android App：課表有變動就交給 App，給桌面小工具用 ---------- */
-if(window.NtustApp&&typeof NtustApp.save==='function'){let last='';setInterval(()=>{try{if(!DATA||!S.profile)return;const o={todos:(S.todos||[]).filter(x=>!x.done).map(x=>({t:x.title,c:x.course,d:x.due,k:x.kind})),doneM:Object.keys(S.todoDone||{}).filter(k=>S.todoDone[k]).map(k=>k.slice(2)),name:ACC?.name||'',sem:VIEW||DATA.sem||'',source:'app',items:ttOf().map(x=>({n:x[0],r:x[1],k:x[2],c:x[3]}))};const t=JSON.stringify(o);if(t!==last){last=t;NtustApp.save(t)}}catch(e){}},2000)}
+if(window.NtustApp&&typeof NtustApp.save==='function'){let last='';setInterval(()=>{try{if(!DATA||!S.profile)return;const o={todos:(S.todos||[]).filter(x=>!x.done).map(x=>({t:x.title,c:x.course,d:x.due,k:x.kind})),doneM:Object.keys(S.todoDone||{}).filter(k=>S.todoDone[k]).map(k=>k.slice(2)),catAt:S.cat?.at||0,catCan:S.cat?.can?1:0,catFood:Object.values(S.cat?.rw||{}).filter(v=>!v.fed).length,name:ACC?.name||'',sem:VIEW||DATA.sem||'',source:'app',items:ttOf().map(x=>({n:x[0],r:x[1],k:x[2],c:x[3]}))};const t=JSON.stringify(o);if(t!==last){last=t;NtustApp.save(t)}}catch(e){}},2000)}
 }
 </script>
 </body>

@@ -58,7 +58,7 @@ final class Renderer {
     }
 
     /** 畫課表。data 為 null 時只畫提示文字 msg。 */
-    Bitmap draw(int wDp, int hDp, JSONObject data, String msg, long fetchedAt, List<Todos.Item> todos) {
+    Bitmap draw(int wDp, int hDp, JSONObject data, String msg, long fetchedAt, List<Todos.Item> todos, int mood) {
         float scale = Math.min(d, Math.min(1080f / wDp, 1600f / hDp));
         int W = Math.round(wDp * scale), H = Math.round(hDp * scale);
         float u = scale; // 這張圖上 1dp 的像素
@@ -152,7 +152,8 @@ final class Renderer {
         td.setTextSize(11 * u * fs);
         float tdLine = td.getFontSpacing() * 1.15f;
         int tdN = todos == null ? 0 : Math.min(todos.size(), Math.min(5, (int) ((H * 0.3f) / tdLine)));
-        float listH = tdN > 0 ? tdN * tdLine + 6 * u : 0;
+        float catSz = 34 * u * Math.min(fs, 1.2f);
+        float listH = Math.max(tdN > 0 ? tdN * tdLine + 6 * u : 0, catSz + 6 * u);
         TextPaint tm = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         tm.setTextSize(7.5f * u * fs);
         float left = 16 * u * fs;
@@ -263,6 +264,13 @@ final class Renderer {
         }
 
         // 課表下方：最近的作業、考試
+        drawCat(cv, W - pad - catSz, gy + rh * rows + 4 * u, catSz, mood);
+        if (tdN == 0) {
+            td.setColor(mute);
+            String[] say = {"沒有待辦，貓咪吃飽飽", "", "", "", "好吃！謝謝你", "罐頭！超開心"};
+            String t = mood < say.length ? say[mood] : "";
+            if (!t.isEmpty()) cv.drawText(t, pad + 2 * u, gy + rh * rows + 6 * u + td.getTextSize(), td);
+        }
         if (tdN > 0) {
             float y = gy + rh * rows + 6 * u;
             long now = System.currentTimeMillis();
@@ -278,8 +286,8 @@ final class Renderer {
                 td.setColor(ink);
                 String head = ("exam".equals(it.kind) ? "【考】" : "• ") + it.title + (it.course.isEmpty() ? "" : "（" + it.course + "）");
                 float base = y + tdLine * i + td.getTextSize();
-                cv.drawText(TextUtils.ellipsize(head, td, W - 2 * pad - rw - 8 * u, TextUtils.TruncateAt.END).toString(), pad + 2 * u, base, td);
-                cv.drawText(right, W - pad - 2 * u, base, rt);
+                cv.drawText(TextUtils.ellipsize(head, td, W - 2 * pad - rw - catSz - 12 * u, TextUtils.TruncateAt.END).toString(), pad + 2 * u, base, td);
+                cv.drawText(right, W - pad - catSz - 6 * u, base, rt);
             }
         }
 
@@ -332,6 +340,69 @@ final class Renderer {
         cv.save();
         cv.translate(cx - w / 2, y);
         sl.draw(cv);
+        cv.restore();
+    }
+
+    /** 畫小貓咪，s 是邊長；心情見 Todos.catMood */
+    private static void drawCat(Canvas cv, float x, float y, float s, int mood) {
+        float k = s / 132f;
+        cv.save();
+        cv.translate(x, y);
+        cv.scale(k, k * 0.9f);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        // 碗
+        p.setColor(0xFFC9A27E);
+        android.graphics.Path bowl = new android.graphics.Path();
+        bowl.moveTo(92, 120); bowl.lineTo(128, 120); bowl.lineTo(124, 132); bowl.lineTo(96, 132); bowl.close();
+        cv.drawPath(bowl, p);
+        if (mood == 0 || mood >= 4) { p.setColor(mood == 5 ? 0xFF9DB4C8 : 0xFFF2B880); cv.drawRect(98, 112, 122, 120, p); }
+        if (mood == 3) cv.scale(1f, 0.95f, 66, 132);
+        // 身體、耳朵、頭
+        p.setColor(0xFFF6B26B);
+        cv.drawOval(new RectF(36, mood == 3 ? 98 : 90, 96, 132), p);
+        android.graphics.Path ear = new android.graphics.Path();
+        ear.moveTo(36, 46); ear.lineTo(40, 18); ear.lineTo(60, 34); ear.close();
+        ear.moveTo(98, 46); ear.lineTo(94, 18); ear.lineTo(74, 34); ear.close();
+        cv.drawPath(ear, p);
+        p.setColor(0xFFF9C282);
+        cv.drawOval(new RectF(32, 34, 102, 92), p);
+        // 臉頰
+        p.setColor(0x88F7A8A8);
+        cv.drawOval(new RectF(38, 70, 50, 77), p);
+        cv.drawOval(new RectF(84, 70, 96, 77), p);
+        // 眼睛
+        Paint ln = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ln.setColor(0xFF3B2F2F); ln.setStyle(Paint.Style.STROKE); ln.setStrokeWidth(4); ln.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(0xFF3B2F2F);
+        if (mood == 0 || mood >= 4) {
+            float h = mood == 5 ? 9 : 6;
+            cv.drawArc(new RectF(46, 58 - h + 6, 62, 58 + h + 6), 180, 180, false, ln);
+            cv.drawArc(new RectF(72, 58 - h + 6, 88, 58 + h + 6), 180, 180, false, ln);
+        } else if (mood == 3) {
+            cv.drawLine(47, 60, 59, 64, ln); cv.drawLine(47, 67, 59, 64, ln);
+            cv.drawLine(87, 60, 75, 64, ln); cv.drawLine(87, 67, 75, 64, ln);
+        } else {
+            float r = mood == 2 ? 8 : 6.5f;
+            cv.drawCircle(54, 62, r, p); cv.drawCircle(80, 62, r, p);
+            Paint w = new Paint(Paint.ANTI_ALIAS_FLAG); w.setColor(0xFFFFFFFF);
+            cv.drawCircle(56.5f, 59, 2.4f, w); cv.drawCircle(82.5f, 59, 2.4f, w);
+        }
+        // 鼻子、嘴巴
+        p.setColor(0xFFE98A9A);
+        android.graphics.Path nose = new android.graphics.Path();
+        nose.moveTo(63, 69); nose.lineTo(71, 69); nose.lineTo(67, 73); nose.close();
+        cv.drawPath(nose, p);
+        ln.setStrokeWidth(3);
+        if (mood == 2 || mood == 5) { p.setColor(0xFF7A2E3A); cv.drawOval(new RectF(61, 74, 73, mood == 5 ? 86 : 84), p); }
+        else if (mood == 0 || mood == 4) { cv.drawArc(new RectF(60, 70, 67, 77), 0, 180, false, ln); cv.drawArc(new RectF(67, 70, 74, 77), 0, 180, false, ln); }
+        else cv.drawLine(61, 78, 73, 78, ln);
+        // 心情符號
+        Paint fx = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fx.setTextSize(24); fx.setFakeBoldText(true);
+        if (mood == 2) { fx.setColor(0xFFE5484D); cv.drawText("!!", 102, 34, fx); fx.setColor(0xFF6CB4EE); cv.drawCircle(100, 44, 4, fx); }
+        else if (mood == 3) { fx.setColor(0xFF6CB4EE); cv.drawCircle(52, 80, 3.5f, fx); }
+        else if (mood == 1) { fx.setColor(0xFF6CB4EE); cv.drawCircle(100, 40, 4, fx); }
+        else if (mood >= 4) { fx.setColor(0xFFE5484D); cv.drawText("♥", 100, 34, fx); if (mood == 5) { cv.drawText("♥", 10, 40, fx); fx.setColor(0xFFF5B301); cv.drawText("✦", 108, 60, fx); } }
         cv.restore();
     }
 }
