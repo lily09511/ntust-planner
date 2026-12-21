@@ -1,0 +1,41 @@
+plugins { id 'com.android.application' }
+
+// 簽章：GitHub Actions 從 Secrets 解出 keystore，路徑和密碼用環境變數傳進來。
+// 沒設定 Secrets 時用 debug 簽章（只適合試用，之後換正式簽章要先移除舊版）。
+def ks = System.getenv('ANDROID_KEYSTORE_PATH')
+
+android {
+    namespace 'tw.ntust.planner'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'tw.ntust.planner'
+        minSdk 26
+        targetSdk 35
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName System.getenv('VERSION_NAME') ?: '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('ANDROID_KEY_PASSWORD')
+                keyAlias 'ntust'
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
