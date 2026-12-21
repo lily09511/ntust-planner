@@ -2,6 +2,9 @@ name: 模擬器開啟測試版 App
 
 on:
   workflow_dispatch:
+  push:
+    branches: [todo]
+    paths: [".github/workflows/crash-test.yml"]
 
 jobs:
   run:
