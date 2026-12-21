@@ -27,9 +27,16 @@ jobs:
       - name: 準備簽章（Secrets 裡有設定才會用）
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            # 貼上時多出來的空白、換行都去掉
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
+            PW=$(printf '%s' "$KEY_PASSWORD" | tr -d '[:space:]')
+            echo "::add-mask::$PW"
+            echo "ANDROID_KEY_PASSWORD=$PW" >> "$GITHUB_ENV"
+            keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$PW" >/dev/null \
+              || { echo "::error::簽章密碼和 keystore 對不上，請重新貼一次 ANDROID_KEY_PASSWORD 和 ANDROID_KEYSTORE_B64"; exit 1; }
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           else
             echo "::warning::沒有設定 ANDROID_KEYSTORE_B64，這次用暫時的簽章，之後換正式簽章時要先移除舊版再安裝。"
@@ -38,7 +45,6 @@ jobs:
       - name: 編譯 APK
         working-directory: android
         env:
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.${{ github.run_number }}"
         run: |
