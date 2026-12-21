@@ -29,6 +29,8 @@ final class Renderer {
     // 表定上課時間（跟網站一樣）
     private static final String[] TIMES = {"08:10", "09:10", "10:20", "11:20", "12:20", "13:20", "14:20",
             "15:30", "16:30", "17:30", "18:25", "19:20", "20:15", "21:10"};
+    private static final String[] ENDS = {"09:00", "10:00", "11:10", "12:10", "13:10", "14:10", "15:10",
+            "16:20", "17:20", "18:20", "19:15", "20:10", "21:05", "22:00"};
     // 跟網站課表的 c0～c7 顏色一樣
     private static final int[] COLORS = {
             0xFF0B5D63, 0xFF2F5FB3, 0xFF7A3E8E, 0xFFB4532A,
@@ -147,7 +149,7 @@ final class Renderer {
         float pad = 6 * u, top = 20 * u * Math.max(1f, fs * 0.9f), foot = 14 * u * Math.max(1f, fs * 0.9f);
         TextPaint tm = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         tm.setTextSize(7.5f * u * fs);
-        float left = Math.max(16 * u * fs, tm.measureText("00:00") + 4 * u);
+        float left = 16 * u * fs;
         float gx = pad + left, gy = pad + top;
         float cw = (W - gx - pad) / days.size();
         float rh = (H - gy - pad - foot) / rows;
@@ -174,7 +176,7 @@ final class Renderer {
         tp.setTextSize(Math.min(10 * u * fs, rh * 0.5f));
         tm.setColor(mute);
         tm.setTextAlign(Paint.Align.CENTER);
-        boolean showTime = rh >= tp.getTextSize() + tm.getTextSize() + 2 * u; // 格子夠高才放時間
+        boolean showTime = false; // 上課時間改寫在課程格子裡
         tp.setColor(mute);
         for (int r = 0; r < rows; r++) {
             float y = gy + rh * r;
@@ -201,7 +203,7 @@ final class Renderer {
         name.setTextSize(Math.min(11 * u * fs, Math.max(7 * u, cw / 4f)));
         TextPaint room = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         room.setColor(0xDDFFFFFF);
-        room.setTextSize(name.getTextSize() * 0.85f);
+        room.setTextSize(name.getTextSize() * 0.82f);
         for (Run r : runs) {
             int c = days.indexOf(r.day);
             if (c < 0 || r.from >= rows) continue;
@@ -212,16 +214,23 @@ final class Renderer {
             cv.drawRoundRect(new RectF(x0, y0, x1, y1), 4 * u, 4 * u, p);
             float iw = x1 - x0 - 4 * u, ih = y1 - y0 - 4 * u;
             if (iw < 4 * u || ih < name.getTextSize()) continue;
-            int roomLines = (!r.room.isEmpty() && ih > name.getTextSize() * 2.4f) ? 1 : 0;
-            float lh = name.getFontSpacing();
-            int nameLines = Math.max(1, (int) ((ih - roomLines * room.getFontSpacing()) / lh));
+            // 格子裡依序放：課名、上課時間（幾點到幾點）、教室，放不下就省略後面的
+            String time = TIMES[r.from] + "–" + ENDS[Math.min(rows, r.from + r.len) - 1];
+            float sh = room.getFontSpacing(), lh = name.getFontSpacing();
+            int extra = (int) Math.max(0, Math.min(r.room.isEmpty() ? 1 : 2, (ih - lh) / sh));
+            int nameLines = Math.max(1, (int) ((ih - extra * sh) / lh));
             StaticLayout sl = layout(r.name, name, (int) iw, nameLines);
             cv.save();
             cv.translate(x0 + 2 * u, y0 + 2 * u);
             sl.draw(cv);
-            if (roomLines > 0 && sl.getHeight() + room.getFontSpacing() <= ih) {
-                cv.translate(0, sl.getHeight());
-                layout(r.room, room, (int) iw, 1).draw(cv);
+            float used = sl.getHeight();
+            if (extra >= 1 && used + sh <= ih + 1) {
+                cv.translate(0, used);
+                layout(time, room, (int) iw, 1).draw(cv);
+                if (extra >= 2 && used + 2 * sh <= ih + 1) {
+                    cv.translate(0, sh);
+                    layout(r.room, room, (int) iw, 1).draw(cv);
+                }
             }
             cv.restore();
         }
