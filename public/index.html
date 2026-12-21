@@ -336,6 +336,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   <div id="avIn" hidden>
     <p style="margin:0">已用 <b id="avWho"></b> 登入，課表會自動同步。</p>
     <p class="note" id="avSync" style="margin:0"></p>
+    <label class="chk"><input type="checkbox" id="avWidget"><span>開放手機桌面小工具讀取課表（任何知道你暱稱的人，都能看到課名、教室和上課時間）</span></label>
     <div class="row"><button class="ghostbtn" id="avLogout">登出這台裝置</button></div>
   </div>
   <div class="row"><button class="ghostbtn" id="avClose">關閉</button></div>
@@ -1136,7 +1137,9 @@ let ACC=null,aTimer=0,aLast='';
 try{ACC=JSON.parse(localStorage.getItem(AKEY)||'null')}catch(e){}
 const aSaveAcc=()=>{try{ACC?localStorage.setItem(AKEY,JSON.stringify(ACC)):localStorage.removeItem(AKEY)}catch(e){}};
 const aApi=(path,opt={})=>fetch('/api/account/'+path,{...opt,headers:{'Content-Type':'application/json',...(ACC?{Authorization:'Bearer '+ACC.token}:{})}}).then(async r=>{let j={};try{j=await r.json()}catch(e){}if(r.status===401&&path==='data'){ACC=null;aSaveAcc();aBtn()}if(!r.ok)throw new Error(j.error||('連線失敗（'+r.status+'）'));return j});
-const aData=()=>{const {profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,hist,engTest,custom}=S;return{profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,engTest,custom,...(histSync?{hist}:{})}};
+/* 給手機桌面小工具的課表摘要：[課名, 教室, 時段, 顏色] */
+const ttOf=()=>S.picked.map(id=>C[id]).filter(c=>c&&c.sl.length).map(c=>[c.name,c.room||'',c.sl.map(s=>s.k),c.col]);
+const aData=()=>{const {profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,hist,engTest,custom,widget}=S;return{profile,picked,eng,tf,showR,group,updated,reqOff,gradSet,histSync,engTest,custom,widget:!!widget,...(widget&&DATA?{tt:ttOf(),ttSem:DATA.sem}:{}),...(histSync?{hist}:{})}};
 function aBtn(){$('#btnAcct').textContent=ACC?ACC.name+'（已登入）':'登入'}
 function aQueue(){if(!ACC||aApplying)return;clearTimeout(aTimer);aTimer=setTimeout(aPush,1500)}
 function aPush(){if(!ACC)return;const body=JSON.stringify({data:aData()});if(body===aLast)return;
@@ -1153,8 +1156,9 @@ function aApply(d){
   return true;
 }
 function aOpen(){$('#av').hidden=false;$('#avOut').hidden=!!ACC;$('#avIn').hidden=!ACC;$('#avTitle').textContent=ACC?'帳號':'登入';$('#avErr').textContent='';
-  if(ACC)$('#avWho').textContent=ACC.name;else{if(!$('#avName').value)$('#avName').value=S.profile?.nick||'';setTimeout(()=>$('#avName').focus(),50)}}
+  if(ACC){$('#avWho').textContent=ACC.name;$('#avWidget').checked=!!S.widget}else{if(!$('#avName').value)$('#avName').value=S.profile?.nick||'';setTimeout(()=>$('#avName').focus(),50)}}
 $('#btnAcct').addEventListener('click',aOpen);
+$('#avWidget').addEventListener('change',e=>{S.widget=e.target.checked;save();aPush()});
 $('#setupLogin').addEventListener('click',aOpen);
 $('#avClose').addEventListener('click',()=>{$('#av').hidden=true});
 $('#av').addEventListener('click',e=>{if(e.target.id==='av')$('#av').hidden=true});
