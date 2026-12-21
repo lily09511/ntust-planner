@@ -27,6 +27,11 @@ run("fetch_pe.py")
 run("build_data.py")
 run("fetch_req.py")
 
+try:
+    run("fetch_past.py")
+except Exception as e:  # 以前學期的資料抓不到不影響今天的更新
+    print("以前學期的資料沒抓到：", e)
+
 tw_now = datetime.datetime.utcnow() + datetime.timedelta(hours=8)
 if "--outline" in sys.argv or tw_now.weekday() == 6 or old_sem != SEM:
     run("fetch_outline.py")

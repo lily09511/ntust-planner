@@ -7,8 +7,11 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.Menu;
-import android.view.MenuItem;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.graphics.Insets;
+import android.os.Build;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -35,6 +38,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        requestWindowFeature(Window.FEATURE_NO_TITLE); // 導覽列改在畫面最下面，上面不用標題列
         store = new Store(this);
         web = new WebView(this);
         WebSettings ws = web.getSettings();
@@ -62,7 +66,18 @@ public class MainActivity extends Activity {
                 v.evaluateJavascript(HOOK, null);
             }
         });
-        setContentView(web);
+        // Android 15 起畫面會延伸到狀態列和手勢列底下，留出空間，避免底部導覽列被擋到
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web);
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener((v, in) -> {
+                Insets bars = in.getInsets(WindowInsets.Type.systemBars());
+                Insets ime = in.getInsets(WindowInsets.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                return WindowInsets.CONSUMED;
+            });
+        }
+        setContentView(root);
         if (b != null) web.restoreState(b);
         else web.loadUrl(Store.SITE + "/");
     }
@@ -71,6 +86,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void save(String json) {
             if (store.saveLocal(json)) runOnUiThread(() -> TimetableWidget.renderAll(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void openSettings() {
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, SettingsActivity.class)));
         }
     }
 
@@ -82,27 +102,19 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        // 先關掉網頁裡開著的畫面（紀錄、群組、帳號、設定、課程詳情），都沒開才離開
+        web.evaluateJavascript("(function(){var o=['#gv','#hv','#av','#setSheet','#modal']"
+                + ".map(function(q){return document.querySelector(q)}).filter(function(e){return e&&!e.hidden});"
+                + "o.forEach(function(e){e.hidden=true});return o.length>0})()", r -> {
+            if ("true".equals(r)) return;
+            if (web.canGoBack()) web.goBack();
+            else finish();
+        });
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         TimetableWidget.renderAll(this);
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu m) {
-        m.add(0, 1, 0, "重新整理");
-        m.add(0, 2, 0, "桌面小工具設定");
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == 1) { web.reload(); return true; }
-        if (item.getItemId() == 2) { startActivity(new Intent(this, SettingsActivity.class)); return true; }
-        return super.onOptionsItemSelected(item);
     }
 }

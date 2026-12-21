@@ -180,8 +180,13 @@ aside{overflow-y:auto}
 .cell.tgt{background:color-mix(in srgb,var(--acc) 22%,transparent)}
 .cell.tgtbad{background:color-mix(in srgb,var(--bad) 25%,transparent)}
 .blk{--c:#0b5d63;margin:3px;border-radius:8px;padding:5px 7px;background:color-mix(in srgb,var(--c) 15%,var(--bg));border-inline-start:4px solid var(--c);font-size:13px;line-height:1.3;overflow:hidden;z-index:1;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
-.blk b{display:block;font-size:13px}
-.blk small{color:var(--mute);font-size:12px}
+.blk b,.pblk b{display:block;font-size:13px}
+.blk small,.pblk small{color:var(--mute);font-size:12px}
+.pblk{--c:#0b5d63;margin:3px;border-radius:8px;padding:5px 7px;background:color-mix(in srgb,var(--c) 15%,var(--bg));border-inline-start:4px solid var(--c);font-size:13px;line-height:1.3;overflow:hidden;z-index:1}
+#notime .pblk{margin:0;min-width:160px}
+#semBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 8px}
+#semBar select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:15px}
+#semBar .past{color:var(--warn);font-size:14px}
 .blk.bad{outline:2px dashed var(--bad);outline-offset:-2px}
 .blk.lift{opacity:.3}
 .c1{--c:#2f5fb3}.c2{--c:#7a3e8e}.c3{--c:#b4532a}.c4{--c:#5f7a1e}.c5{--c:#3d4f63}.c6{--c:#b03a5b}.c7{--c:#9a6b00}
@@ -208,6 +213,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 </style>
   <div id="msg" aria-live="polite"></div>
   <div id="todo"></div>
+  <div id="semBar" hidden></div>
   <div class="scroll" id="gridWrap"><div id="grid"></div></div>
   <div id="notimeWrap" hidden><p class="hint" style="margin-bottom:6px">沒有固定上課時間的課</p><div id="notime"></div></div>
   <p class="hint">拖曳左側課程到課表加入，把課表上的課拖出表格即可移除。滑鼠移到課程上會出現預覽，雙擊看詳細資訊。手機請按住課程左邊的點點拖曳，或按「＋」。</p>
@@ -408,6 +414,33 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 </div>
 <div id="ghost" hidden></div>
 
+<nav id="appNav" hidden aria-label="App 導覽">
+<style>
+#appNav{position:fixed;left:0;right:0;bottom:0;z-index:70;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#appNav button{min-height:58px;border:0;background:none;color:var(--mute);font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+#appNav button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#appNav button[aria-current=true]{color:var(--acc);font-weight:700}
+body.inapp{padding-bottom:60px}
+body.inapp #gv,body.inapp #hv,body.inapp #av{bottom:58px}
+body.inapp #btnHist,body.inapp #btnGroup,body.inapp #btnAcct,body.inapp #btnReset,body.inapp #btnApk{display:none}
+body.inapp:has(#app[hidden]) #appNav{display:none}
+body.inapp:has(#app[hidden]){padding-bottom:0}
+#setSheet{position:fixed;left:0;right:0;bottom:58px;z-index:69;background:var(--bg);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 24px rgb(0 0 0/.15);padding:16px 16px 20px;display:grid;gap:10px}
+#setSheet h2{margin:0 0 4px;font-size:18px}
+#setSheet button{min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:15px;text-align:start;padding:0 16px}
+#setSheet small{display:block;color:var(--mute);font-size:12px}
+</style>
+<button data-nav="tt" aria-current="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M9 9v12M15 9v12M8 2v4M16 2v4"/></svg>課表</button>
+<button data-nav="hist"><svg viewBox="0 0 24 24"><path d="M4 4h12l4 4v12H4z"/><path d="M8 11h8M8 15h8M8 7h4"/></svg>紀錄</button>
+<button data-nav="group"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/></svg>群組</button>
+<button data-nav="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
+</nav>
+<div id="setSheet" hidden role="dialog" aria-label="設定">
+<h2>設定</h2>
+<button data-set="acct">帳號<small>登入、同步、開放小工具讀取</small></button>
+<button data-set="reset">重新設定<small>學期、科系、年級、班級、輔系</small></button>
+<button data-set="widget" hidden>桌面小工具<small>加到桌面、手動更新</small></button>
+</div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -420,6 +453,7 @@ const SEMTXT=s=>`${s.slice(0,3)}-${s.slice(3)}`;
 /* 網路評價：reviews.json，key 為「課名|老師」 */
 let REV={},REVUP='';
 
+let VIEW=null;const PAST={};
 let DATA=null,C={},DEPTNAME={},S={profile:null,picked:[]},tab='req',deptF='',dimF='',OUT=null,outP=null;
 const DIMS={A:'人文素養',B:'當代文明',C:'美感與人生探索',D:'社會與歷史文化',E:'群己與制度發展',F:'自然與生命科學'};
 const KEY='ntust-planner-v2',H=window.claude?.hot;
@@ -513,6 +547,7 @@ function conflicts(){const m=occ(),bad=new Set(),pairs=[];Object.entries(m).forE
 
 function say(t,bad){const m=$('#msg');m.textContent=t;m.classList.toggle('bad',!!bad)}
 function toggle(id,force){
+  VIEW=null;
   const on=S.picked.includes(id),want=force??!on,c=C[id];
   if(want&&!on){
     const same=S.picked.filter(x=>C[x].name===c.name&&x!==id);
@@ -571,6 +606,7 @@ function renderSide(){
 /* ---------- 課表 ---------- */
 function shownDays(){return S.picked.some(id=>C[id].sl.some(s=>s.di===6))?7:6}
 function renderGrid(){
+  renderSemBar();if(VIEW)return renderPast();
   const {bad}=conflicts(),nd=shownDays(),g=$('#grid');
   g.style.gridTemplateColumns=`62px repeat(${nd},minmax(84px,1fr))`;
   let h='<div class="hd" style="grid-row:1;grid-column:1">節</div>'+ALLN.slice(0,nd).map((d,i)=>`<div class="hd" style="grid-row:1;grid-column:${i+2}">週${d}</div>`).join('');
@@ -1200,6 +1236,60 @@ H?.ready?H.ready(start):start(H?.data??{});
 }
 
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))$('#btnApk').remove();
+
+/* ---------- 切換學期：看以前學期的課表（從修課紀錄來，唯讀） ---------- */
+function pastSems(){return[...new Set((S.hist||[]).map(r=>r.sem).filter(x=>/^\d{4}$/.test(x)&&x!==DATA?.sem))].sort().reverse()}
+function loadPast(sem){if(PAST[sem])return Promise.resolve(PAST[sem]);return fetch('past/'+sem+'.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(d=>PAST[sem]=d)}
+function renderSemBar(){
+  const ss=pastSems(),el=$('#semBar');if(!el)return;
+  if(VIEW&&!ss.includes(VIEW))VIEW=null;
+  if(!ss.length){el.hidden=true;return}
+  el.hidden=false;
+  const rows=VIEW?(S.hist||[]).filter(r=>r.sem===VIEW):[];
+  el.innerHTML=`<label>學期 <select id="semSel"><option value="">${SEMTXT(DATA.sem)}（排課中）</option>${ss.map(x=>`<option value="${x}"${VIEW===x?' selected':''}>${SEMTXT(x)}</option>`).join('')}</select></label>`+
+    (VIEW?`<span class="past">${SEMTXT(VIEW)} 的課表（從修課紀錄，只能看不能改）· ${rows.length} 門 ${rows.reduce((a,r)=>a+(+r.cr||0),0)} 學分</span>`:'');
+}
+document.addEventListener('change',e=>{if(e.target.id!=='semSel')return;VIEW=e.target.value||null;(VIEW?loadPast(VIEW):Promise.resolve()).then(renderGrid)});
+function renderPast(){
+  const g=$('#grid'),d=PAST[VIEW]||{},rows=(S.hist||[]).filter(r=>r.sem===VIEW);
+  const cs=rows.map(r=>{const x=d[r.no]||[];
+    const sl=(x[2]||[]).map(n=>({di:ALLD.indexOf(n[0]),pi:PER.findIndex(p=>p[0]===n.slice(1))})).filter(t=>t.di>=0&&t.pi>=0).map(t=>({...t,k:ALLD[t.di]+t.pi}));
+    let h=0;for(const ch of(r.no||r.name||''))h=(h*31+ch.charCodeAt(0))>>>0;
+    return{name:r.name||x[0]||r.no,teacher:x[1]||'',room:x[3]||'',sl,col:h%8,cr:r.cr,grade:r.grade||''}});
+  const nd=cs.some(c=>c.sl.some(t=>t.di===6))?7:6;
+  g.style.gridTemplateColumns=`62px repeat(${nd},minmax(84px,1fr))`;
+  let h='<div class="hd" style="grid-row:1;grid-column:1">節</div>'+ALLN.slice(0,nd).map((x,i)=>`<div class="hd" style="grid-row:1;grid-column:${i+2}">週${x}</div>`).join('');
+  PER.forEach((p,pi)=>{h+=`<div class="pl" style="grid-row:${pi+2}"><b>${p[0]}</b><small>${p[1]}</small></div>`+ALLD.slice(0,nd).map((x,di)=>`<div class="cell" style="grid-row:${pi+2};grid-column:${di+2}"></div>`).join('')});
+  const seen={};let nt='';
+  cs.forEach(c=>{const sub=[c.room||c.teacher,c.grade].filter(Boolean).join(' · ');
+    if(!c.sl.length){nt+=`<div class="pblk c${c.col}"><b>${esc(c.name)}</b><small>${esc([c.cr+' 學分',c.grade].filter(Boolean).join(' · '))}</small></div>`;return}
+    runs(c).forEach(r=>{const key=r.di+'-'+r.s,k=seen[key]=(seen[key]??-1)+1;h+=`<div class="pblk c${c.col}" style="grid-column:${r.di+2};grid-row:${r.s+2}/span ${r.len};${k?'margin-inline-start:'+(3+k*16)+'px':''}"><b>${esc(c.name)}</b><small>${esc(sub)}</small></div>`})});
+  g.innerHTML=h;$('#notime').innerHTML=nt;$('#notimeWrap').hidden=!nt;
+  if(!Object.keys(d).length&&rows.length)say(`還沒有 ${SEMTXT(VIEW)} 的上課時間資料，課程先列在下面。`);
+}
+
+/* ---------- App 裡的底部導覽列（只有在 Android App 裡才出現） ---------- */
+if(window.NtustApp){
+  document.body.classList.add('inapp');$('#appNav').hidden=false;
+  if(typeof NtustApp.openSettings==='function')$('#setSheet [data-set=widget]').hidden=false;
+  const navSet=n=>$('#appNav').querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===n)),
+    closeAll=()=>{['#gv','#hv','#av','#setSheet'].forEach(q=>{const e=$(q);if(e)e.hidden=true});if(!$('#modal').hidden)closeModal()};
+  $('#appNav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(!b)return;const n=b.dataset.nav;
+    if(n==='set'&&!$('#setSheet').hidden){closeAll();navSet('tt');return}
+    closeAll();navSet(n);
+    if(n==='tt')scrollTo({top:0,behavior:'smooth'});
+    if(n==='hist')hOpen();
+    if(n==='group')gOpen();
+    if(n==='set')$('#setSheet').hidden=false;
+  });
+  $('#setSheet').addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(!b)return;$('#setSheet').hidden=true;navSet('tt');
+    if(b.dataset.set==='acct')aOpen();
+    if(b.dataset.set==='reset')showSetup();
+    if(b.dataset.set==='widget')NtustApp.openSettings();
+  });
+  /* 紀錄、群組畫面用自己的關閉鈕關掉時，導覽列回到課表 */
+  new MutationObserver(()=>{if($('#gv').hidden&&$('#hv').hidden&&$('#setSheet').hidden)navSet('tt')}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
+}
 </script>
 </body>
 </html>
