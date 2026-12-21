@@ -9,12 +9,16 @@
         android:theme="@android:style/Theme.DeviceDefault.DayNight"
         android:allowBackup="true">
 
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity android:name=".SettingsActivity" android:exported="false"
+            android:label="桌面小工具設定" />
 
         <receiver android:name=".TimetableWidget" android:exported="true"
             android:label="@string/widget_name">

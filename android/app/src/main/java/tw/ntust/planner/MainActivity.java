@@ -1,136 +1,108 @@
 package tw.ntust.planner;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.appwidget.AppWidgetManager;
-import android.content.ComponentName;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.graphics.Typeface;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.text.InputType;
-import android.util.TypedValue;
-import android.view.Gravity;
-import android.view.View;
-import android.view.inputmethod.EditorInfo;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
-/** 設定暱稱、手動更新、把小工具加到桌面。 */
+/** App 主畫面：直接在 App 裡使用排課助手，不用另外開瀏覽器。 */
 public class MainActivity extends Activity {
-    private Store store;
-    private EditText name;
-    private TextView status;
-    private final Handler ui = new Handler(Looper.getMainLooper());
+    private static final String HOST = Uri.parse(Store.SITE).getHost();
 
+    // 每 2 秒看一次課表有沒有變，有變就交給 App 存起來給桌面小工具用
+    private static final String HOOK =
+            "(function(){if(window.__ttHook)return;window.__ttHook=1;" +
+            "var st=document.createElement('style');st.textContent='#btnApk{display:none!important}';document.head.appendChild(st);" +
+            "setInterval(function(){try{if(typeof ttOf!=='function'||typeof DATA==='undefined'||!DATA)return;" +
+            "var o={name:(typeof ACC!=='undefined'&&ACC&&ACC.name)||'',sem:DATA.sem||'',source:'app'," +
+            "items:ttOf().map(function(x){return{n:x[0],r:x[1],k:x[2],c:x[3]}})};" +
+            "var s=JSON.stringify(o);if(s!==window.__ttLast){window.__ttLast=s;NtustApp.save(s)}}catch(e){}},2000)})();";
+
+    private WebView web;
+    private Store store;
+
+    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new Store(this);
+        web = new WebView(this);
+        WebSettings ws = web.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setSupportMultipleWindows(false);
+        web.addJavascriptInterface(new Bridge(), "NtustApp");
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (HOST.equals(u.getHost())) return false;
+                // 外部連結（課程查詢系統、Google、myNTUST……）用手機的瀏覽器開
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException ignored) { }
+                return true;
+            }
 
-        int pad = dp(20);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(pad, pad + dp(24), pad, pad);
+            @Override
+            public void onPageStarted(WebView v, String url, Bitmap fav) {
+                setTitle(R.string.app_name);
+            }
 
-        TextView title = text("台科課表", 24);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        col.addView(title);
-        col.addView(text("把你在排課助手排好的整週課表放到手機桌面。", 15));
-
-        col.addView(gap());
-        col.addView(text("1. 到排課助手網站登入帳號，勾選「開放手機桌面小工具讀取課表」。", 14));
-        col.addView(text("2. 在下面輸入你在排課助手的暱稱，按「儲存並讀取」。", 14));
-        col.addView(text("3. 按「加到桌面」，或長按桌面空白處 → 小工具 → 台科課表。", 14));
-
-        col.addView(gap());
-        name = new EditText(this);
-        name.setHint("排課助手的暱稱");
-        name.setSingleLine(true);
-        name.setInputType(InputType.TYPE_CLASS_TEXT);
-        name.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        name.setText(store.name());
-        name.setOnEditorActionListener((v, a, e) -> { save(); return true; });
-        col.addView(name);
-
-        col.addView(button("儲存並讀取", v -> save()));
-        col.addView(button("加到桌面", v -> pin()));
-        col.addView(button("打開排課助手網站", v ->
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Store.SITE)))));
-
-        status = text("", 14);
-        status.setPadding(0, dp(12), 0, 0);
-        col.addView(status);
-        showStatus(null);
-
-        col.addView(gap());
-        col.addView(text("小工具每小時會自動更新一次；在網站改了課表想馬上看到，回到這裡按「儲存並讀取」。點小工具會打開排課助手網站。", 13));
-
-        ScrollView sv = new ScrollView(this);
-        sv.addView(col);
-        setContentView(sv);
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                v.evaluateJavascript(HOOK, null);
+            }
+        });
+        setContentView(web);
+        if (b != null) web.restoreState(b);
+        else web.loadUrl(Store.SITE + "/");
     }
 
-    private void save() {
-        String n = name.getText().toString().trim();
-        if (n.isEmpty()) { status.setText("請先輸入暱稱"); return; }
-        if (!n.equals(store.name())) store.setName(n);
-        status.setText("讀取中…");
-        new Thread(() -> {
-            String err = store.fetch();
-            ui.post(() -> {
-                showStatus(err);
-                TimetableWidget.renderAll(this);
-            });
-        }).start();
-    }
-
-    private void showStatus(String err) {
-        if (store.name().isEmpty()) { status.setText("還沒設定暱稱"); return; }
-        if (err == null) err = store.error();
-        if (err != null) { status.setText("⚠ " + err); return; }
-        if (store.cached() == null) { status.setText("還沒讀取過課表"); return; }
-        int n = store.cached().optJSONArray("items") == null ? 0 : store.cached().optJSONArray("items").length();
-        status.setText("✓ 已讀到「" + store.name() + "」的課表，共 " + n + " 門課");
-    }
-
-    private void pin() {
-        AppWidgetManager mgr = getSystemService(AppWidgetManager.class);
-        if (mgr != null && mgr.isRequestPinAppWidgetSupported()) {
-            mgr.requestPinAppWidget(new ComponentName(this, TimetableWidget.class), null, null);
-        } else {
-            status.setText("這支手機不支援直接加入，請長按桌面空白處 → 小工具 → 台科課表。");
+    private final class Bridge {
+        @JavascriptInterface
+        public void save(String json) {
+            if (store.saveLocal(json)) runOnUiThread(() -> TimetableWidget.renderAll(MainActivity.this));
         }
     }
 
-    private TextView text(String s, int sp) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setPadding(0, dp(4), 0, dp(4));
-        return t;
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
     }
 
-    private Button button(String s, View.OnClickListener l) {
-        Button btn = new Button(this);
-        btn.setText(s);
-        btn.setAllCaps(false);
-        btn.setOnClickListener(l);
-        btn.setGravity(Gravity.CENTER);
-        return btn;
+    @Override
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
     }
 
-    private View gap() {
-        View v = new View(this);
-        v.setMinimumHeight(dp(16));
-        return v;
+    @Override
+    protected void onPause() {
+        super.onPause();
+        TimetableWidget.renderAll(this);
     }
 
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
+    @Override
+    public boolean onCreateOptionsMenu(Menu m) {
+        m.add(0, 1, 0, "重新整理");
+        m.add(0, 2, 0, "桌面小工具設定");
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == 1) { web.reload(); return true; }
+        if (item.getItemId() == 2) { startActivity(new Intent(this, SettingsActivity.class)); return true; }
+        return super.onOptionsItemSelected(item);
     }
 }

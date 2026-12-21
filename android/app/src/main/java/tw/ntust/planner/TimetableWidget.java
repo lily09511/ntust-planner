@@ -7,7 +7,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.net.Uri;
 import android.os.Bundle;
 import android.widget.RemoteViews;
 
@@ -40,7 +39,8 @@ public class TimetableWidget extends AppWidgetProvider {
         final Context app = ctx.getApplicationContext();
         new Thread(() -> {
             try {
-                if (!new Store(app).name().isEmpty()) new Store(app).fetch();
+                Store st = new Store(app);
+                if (!st.name().isEmpty()) st.fetch();
                 renderAll(app);
             } finally {
                 pr.finish();
@@ -65,17 +65,15 @@ public class TimetableWidget extends AppWidgetProvider {
                 == Configuration.UI_MODE_NIGHT_YES;
         float density = ctx.getResources().getDisplayMetrics().density;
 
-        boolean named = !st.name().isEmpty();
+        boolean named = !st.name().isEmpty() || st.hasLocal();
         String err = st.error();
-        String msg = !named ? "點一下設定你在排課助手的暱稱"
+        String msg = !named ? "點一下打開 App 排課，排好的課會顯示在這裡"
                 : err != null ? err : st.cached() == null ? "讀取中…" : null;
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget);
         rv.setImageViewBitmap(R.id.img, new Renderer(density, dark).draw(w, h, named ? st.cached() : null, msg, st.fetchedAt()));
 
-        // 還沒設定或讀不到課表：點了打開 App；正常時：點了打開排課網站
-        Intent click = named && st.cached() != null
-                ? new Intent(Intent.ACTION_VIEW, Uri.parse(Store.SITE))
-                : new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // 點小工具：打開 App 的排課畫面
+        Intent click = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         rv.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, click,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         mgr.updateAppWidget(id, rv);
