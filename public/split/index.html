@@ -57,7 +57,7 @@ button{cursor:pointer;touch-action:manipulation}
 .row.th{min-height:0;border-bottom:1px solid var(--print);font-size:13px;color:var(--print)}
 .row.th>span{padding-block:4px}
 .bar{position:fixed;inset:auto 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--desk);border-top:1px solid var(--rule)}
-.bar .btn{display:block;max-width:528px;margin:0 auto}
+.bar .two{max-width:528px;margin:0 auto}
 form{display:grid;gap:18px}
 label,fieldset{display:grid;gap:6px;border:0;margin:0;padding:0;font-size:14px;color:var(--mute)}
 legend{padding:0;margin-bottom:6px}
@@ -72,8 +72,21 @@ input[type=text],input[type=date],.amt{width:100%;height:50px;border:0;border-bo
 .shares{display:grid;gap:4px}
 .shares label{grid-template-columns:minmax(0,1fr) 120px;align-items:center}
 .shares .amt{height:44px;text-align:right}
+.scan{display:grid;gap:10px;padding:14px;border:1.5px dashed var(--print)}
+.scan .two .btn{display:grid;place-items:center;position:relative}
+.scan input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.scan input:focus-visible+span{outline:3px solid var(--pen);outline-offset:6px}
+.scan.busy .two{opacity:.5;pointer-events:none}
+.item{padding:10px 0 14px;border-bottom:1px solid var(--rule)}
+.item:first-child{padding-top:0}
+.item .line{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:8px;margin-bottom:10px}
+.item .line input{height:44px}
+.item .line .amt{text-align:right}
+.item .line .miss{background:#fbd9df}
+.item .chip span{font-size:16px;padding:4px 12px}
 .err{color:var(--print);font-weight:700;font-size:15px}
 .err:empty{display:none}
+#hint{white-space:pre-line}
 dialog{width:min(560px,100%);max-width:none;max-height:92dvh;margin:auto auto 0;border:2px solid var(--print);border-bottom:0;background:var(--paper);color:var(--ink);padding:18px 18px calc(18px + env(safe-area-inset-bottom));overflow:auto}
 @media(min-width:600px){dialog{margin:auto;border-bottom:2px solid var(--print)}}
 dialog::backdrop{background:rgba(60,20,30,.45)}
@@ -90,7 +103,7 @@ dialog h2{font-size:20px}
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
 <script type="module">
-import { equalSplit, balances, settle } from "./calc.js";
+import { equalSplit, itemSplit, balances, settle } from "./calc.js";
 
 // 在 LINE Developers 建好 LIFF 之後把 LIFF ID 填在這裡（例如 "2001234567-AbCdEfGh"）。
 // 留空也能用：分享會改走 LINE 的分享網址。LIFF ID 是公開資訊，不是密碼。
@@ -154,7 +167,7 @@ async function doSync() {
     }
     const { records } = await api("/" + c);
     // 伺服器清單可能慢幾秒，本機較新的版本要留著
-    for (const r of records) if (!s.pend[r.id] && (r.u >= (s.recs[r.id]?.u || 0))) s.recs[r.id] = r;
+    for (const r of records) if (!s.pend[r.id] && r.u > (s.recs[r.id]?.u || 0)) s.recs[r.id] = r;
     syncError = "";
   } catch (e) { syncError = e.message; if (e.status === 404 && !Object.keys(s.recs).length) s.missing = true; }
   store.set("g:" + c, s);
@@ -233,14 +246,14 @@ function render() {
   </section>
   <p class="note" style="margin-top:12px">${syncError ? esc(syncError) + `<button class="text" data-act="retry">再試一次</button>` : Object.keys(S.pend).length ? "同步中" : "有這個連結的人都能看到和修改這張分帳單。"}</p>
   <button class="text" data-act="home">我的其他分帳</button>
-  <div class="bar"><button class="btn pen wide" data-act="add">記一筆</button></div>`;
+  <div class="bar"><div class="two"><button class="btn" data-act="scan">拍照匯入</button><button class="btn pen" data-act="add">記一筆</button></div></div>`;
   app.settleList = list;
 }
 function rowHtml(r) {
   const day = r.d.slice(5).replace("-", "/").replace(/\b0/g, "");
   if (r.k === "p") return `<li><button class="row" data-act="payment" data-id="${r.id}"><span><span class="hand">還錢給${esc(nameOf(r.to))}</span><span class="note">${day}</span></span><span class="hand">${esc(nameOf(r.f))}</span><span class="hand num">${money(r.a)}</span></button></li>`;
   const ids = Object.keys(r.s), n = ids.length;
-  const forWho = n === members().length && members().every(m => m.id in r.s) ? "全部人分" : n <= 3 ? ids.map(nameOf).join("、") : `${n} 個人分`;
+  const forWho = r.m === "i" ? "按餐點分" : n === members().length && members().every(m => m.id in r.s) ? "全部人分" : n <= 3 ? ids.map(nameOf).join("、") : `${n} 個人分`;
   return `<li><button class="row" data-act="edit" data-id="${r.id}"><span><span class="hand">${esc(r.n)}</span><span class="note">${day} ${esc(forWho)}</span></span><span class="hand">${esc(nameOf(r.p))}</span><span class="hand num">${money(r.a)}</span></button></li>`;
 }
 function renderHome() {
@@ -269,25 +282,86 @@ function membersDialog() {
   <label>分帳單名稱<input type="text" name="title" value="${esc(title())}" maxlength="30"></label>
   <p class="note">已經有帳的人不能移除。</p><p class="err" role="alert"></p><button class="btn pen">儲存</button><button type="button" class="text" data-act="who">換一個身分</button></form>`);
 }
-function expenseDialog(r) {
+let items = [], itemPeople = [];
+function expenseDialog(r, mode) {
   // 已移除但這筆帳還用到的人也要列出來
   const people = Object.values(S.recs).filter(m => m.k === "m" && (!m.x || (r && (m.id === r.p || m.id in r.s))));
   const custom = r?.m === "c", payer = r?.p || S.me || people[0].id;
-  openDialog(r ? "修改這筆" : "記一筆", `<form id="expense" data-id="${r?.id || ""}" novalidate>
-  <label>金額<input class="amt big" name="a" type="text" inputmode="numeric" maxlength="10" placeholder="0" value="${r?.a ?? ""}" autocomplete="off"></label>
+  openDialog(r ? "修改這筆" : "記一筆", `<form id="expense" data-id="${r?.id || newId()}" novalidate>
+  <label><span id="amtLabel">金額</span><input class="amt big" name="a" type="text" inputmode="numeric" maxlength="10" placeholder="0" value="${r?.a ?? ""}" autocomplete="off"></label>
   <label>品項<input type="text" name="n" maxlength="30" placeholder="晚餐" value="${esc(r?.n || "")}" autocomplete="off"></label>
   <fieldset><legend>誰先付的</legend><div class="chips">${people.map(m => `<label class="chip"><input type="radio" name="p" value="${m.id}" ${m.id === payer ? "checked" : ""}><span>${esc(m.n)}</span></label>`).join("")}</div></fieldset>
-  <fieldset><legend>怎麼分</legend><div class="chips"><label class="chip"><input type="radio" name="m" value="e" ${custom ? "" : "checked"}><span>平分</span></label><label class="chip"><input type="radio" name="m" value="c" ${custom ? "checked" : ""}><span>各自填金額</span></label></div></fieldset>
+  <fieldset><legend>怎麼分</legend><div class="chips"><label class="chip"><input type="radio" name="m" value="e" ${custom || r?.m === "i" ? "" : "checked"}><span>平分</span></label><label class="chip"><input type="radio" name="m" value="c" ${custom ? "checked" : ""}><span>各自填金額</span></label><label class="chip"><input type="radio" name="m" value="i" ${r?.m === "i" ? "checked" : ""}><span>按餐點分</span></label></div></fieldset>
   <fieldset data-mode="e"><legend>分給誰</legend><div class="chips">${people.map(m => `<label class="chip"><input type="checkbox" name="s" value="${m.id}" ${!r || m.id in r.s ? "checked" : ""}><span>${esc(m.n)}</span></label>`).join("")}</div></fieldset>
   <fieldset data-mode="c"><legend>每個人的金額</legend><div class="shares">${people.map(m => `<label><span class="hand" style="font-size:18px">${esc(m.n)}</span><input class="amt" type="text" inputmode="numeric" maxlength="10" name="c-${m.id}" placeholder="0" value="${custom && r.s[m.id] ? r.s[m.id] : ""}"></label>`).join("")}</div></fieldset>
+  <fieldset data-mode="i"><legend>每道餐點是誰的</legend>
+    <div class="scan"><p class="note" role="status">拍菜單劃記或帳單，自動填好餐點和金額。照片只拿來辨識，不會存下來。</p><div class="two"><label class="btn"><input type="file" accept="image/*" capture="environment" data-scan><span>拍照</span></label><label class="btn"><input type="file" accept="image/*" data-scan><span>選照片</span></label></div></div>
+    <div id="items"></div><button type="button" class="btn" data-act="addItem">加一道餐點</button></fieldset>
   <p class="note" id="hint" aria-live="polite"></p>
   <label>日期<input type="date" name="d" value="${r?.d || today()}"></label>
   <p class="err" role="alert"></p><div class="two">${r ? `<button type="button" class="btn" data-act="del" data-id="${r.id}">刪除</button>` : ""}<button class="btn pen">儲存</button></div></form>`);
+  // w 空的代表大家一起分
+  items = r?.m === "i" ? r.i.map(t => ({ ...t, w: people.length === t.w.length ? [] : [...t.w] })) : [{ n: "", a: "", w: [] }];
+  itemPeople = people.map(m => m.id);
+  if (mode) $("#expense").elements.m.value = mode;
+  renderItems();
   expenseHint();
-  if (!r) dlg.querySelector("[name=a]").focus();
+  if (!r && !mode) dlg.querySelector("[name=a]").focus();
 }
 // 接受全形數字、逗號與 $；不是整數就回傳 NaN
 const toInt = v => { const t = String(v).normalize("NFKC").replace(/[\s,$]/g, ""); return t === "" ? 0 : /^\d{1,8}$/.test(t) ? +t : NaN; };
+function renderItems() {
+  $("#items").innerHTML = items.map((t, i) => `<div class="item" data-i="${i}"><div class="line"><input type="text" data-f="n" maxlength="20" placeholder="牛肉麵" value="${esc(t.n)}" aria-label="第 ${i + 1} 道的名稱" autocomplete="off"><input class="amt ${t.n && t.a === "" ? "miss" : ""}" type="text" inputmode="numeric" data-f="a" maxlength="10" placeholder="金額" value="${t.a}" aria-label="第 ${i + 1} 道的金額"><button type="button" class="text" data-act="dropItem" data-i="${i}" aria-label="刪除第 ${i + 1} 道">刪除</button></div>
+    <div class="chips"><label class="chip"><input type="checkbox" data-w="" ${t.w.length ? "" : "checked"}><span>大家</span></label>${itemPeople.map(id => `<label class="chip"><input type="checkbox" data-w="${id}" ${t.w.includes(id) ? "checked" : ""}><span>${esc(nameOf(id))}</span></label>`).join("")}</div></div>`).join("");
+}
+// 空白列不算；回傳每道的 { n, a, w }，w 已換成實際的人
+const filledItems = () => items.filter(t => t.n.trim() || t.a !== "").map(t => ({ n: t.n.trim(), a: toInt(t.a), w: t.w.length ? t.w : itemPeople }));
+function itemInput(el) {
+  const box = el.closest(".item"), t = items[box.dataset.i];
+  if (el.dataset.f) { t[el.dataset.f] = el.value; if (el.dataset.f === "a") el.classList.remove("miss"); return; }
+  const id = el.dataset.w;
+  t.w = !id ? [] : el.checked ? [...t.w, id] : t.w.filter(x => x !== id);
+  if (t.w.length === itemPeople.length) t.w = []; // 全選就是大家
+  box.querySelectorAll("[data-w]").forEach(c => { c.checked = c.dataset.w ? t.w.includes(c.dataset.w) : !t.w.length; });
+}
+// 縮小再上傳：省流量，也順便把手機照片的方向轉正
+async function shrink(file) {
+  const img = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", .82);
+}
+async function scanPhoto(input) {
+  const file = input.files[0], f = input.form, box = f.querySelector(".scan"), note = box.querySelector(".note");
+  input.value = "";
+  if (!file || box.classList.contains("busy")) return;
+  box.classList.add("busy"); note.textContent = "辨識中，大約要十幾秒"; fail(f, "");
+  try {
+    let image;
+    try { image = await shrink(file); } catch { throw new Error("這個檔案打不開，換一張 JPG 或 PNG 照片"); }
+    const d = await api(`/${code}/scan`, { method: "POST", body: { image } });
+    if (!f.isConnected) return; // 等的時候關掉了
+    const old = items.filter(t => t.n.trim() || t.a !== "");
+    items = [...old, ...d.items.map(t => ({ n: t.n, a: t.a ?? "", w: [] }))].slice(0, 60);
+    const el = f.elements;
+    if (!el.n.value) el.n.value = d.title;
+    // 接著拍第二張時，舊的總額已經不對了，讓它回到餐點加總
+    el.a.value = !old.length && d.total ? d.total : "";
+    const miss = d.items.filter(t => t.a === null).length;
+    note.textContent = `讀到 ${d.items.length} 道餐點${miss ? `，其中 ${miss} 道沒看到價錢，請補上` : ""}。辨識可能有錯，請對一下照片，再點每道是誰的。`;
+    renderItems(); expenseHint();
+  } catch (e) { note.textContent = e.status === 0 ? "沒有網路，連上後再拍一次" : e.message; }
+  finally { box.classList.remove("busy"); }
+}
+function itemHint(typed) {
+  const list = filledItems(), sum = list.reduce((t, x) => t + x.a, 0);
+  if (!sum || Number.isNaN(sum) || Number.isNaN(typed)) return "";
+  const total = typed || sum, diff = total - sum;
+  const each = Object.entries(itemSplit(list, total, $("#expense").dataset.id)).map(([id, a]) => `${nameOf(id)} ${money(a)}`).join("、");
+  const gap = !diff ? "" : `，實付${diff > 0 ? "多" : "少"} ${money(Math.abs(diff))}，當作${diff > 0 ? "服務費" : "折扣"}按比例分${Math.abs(diff) > sum * .2 ? "。差很多，檢查有沒有漏掉或讀錯的餐點" : ""}`;
+  return `餐點加起來 ${money(sum)}${gap}\n${each}`;
+}
 function readShares(f) {
   return Object.fromEntries([...f.querySelectorAll("[name^='c-']")].map(i => [i.name.slice(2), toInt(i.value)]).filter(([, a]) => a !== 0));
 }
@@ -295,6 +369,8 @@ function expenseHint() {
   const f = $("#expense"), d = new FormData(f), a = toInt(d.get("a")), mode = d.get("m");
   f.querySelectorAll("[data-mode]").forEach(x => { x.hidden = x.dataset.mode !== mode; });
   const h = $("#hint"), n = d.getAll("s").length;
+  $("#amtLabel").textContent = mode === "i" ? "實付總額，空白就用餐點加總" : "金額";
+  if (mode === "i") { h.textContent = itemHint(a); return; }
   if (mode === "e") h.textContent = a > 0 && n ? `每人${a % n ? "約" : ""} ${money(Math.floor(a / n))}${a % n ? "，零頭由其中 " + a % n + " 人各多付 $1" : ""}` : "";
   else {
     const left = a - Object.values(readShares(f)).reduce((t, x) => t + x, 0);
@@ -324,7 +400,21 @@ const acts = {
   who: askWho,
   members: membersDialog,
   add: () => S.me ? expenseDialog() : askWho(),
-  edit: d => expenseDialog(S.recs[d.id]),
+  scan: () => S.me ? expenseDialog(null, "i") : askWho(),
+  async edit(d) {
+    const r = S.recs[d.id], s = S;
+    if (r.m === "i" && !r.i) {
+      try {
+        const v = await api(`/${code}/${r.id}`);
+        if (v.u !== r.u) throw new Error("這筆剛被改過，還在同步，等一下再打開");
+        r.i = v.i; persist();
+      } catch (e) { return toast(e.status === 0 ? "沒有網路，連上後才看得到餐點明細" : e.message); }
+      if (s !== S || dlg.open) return;
+    }
+    expenseDialog(r);
+  },
+  addItem() { items.push({ n: "", a: "", w: [] }); renderItems(); $("#items .item:last-child input").focus(); },
+  dropItem(d) { items.splice(d.i, 1); renderItems(); expenseHint(); },
   iam(d) { S.me = d.id; store.set("name", nameOf(d.id)); persist(); dlg.close(); render(); },
   invite() {
     openDialog("邀請朋友", `<p>朋友點開連結、選自己的名字，就能一起記帳。</p><div class="two" style="margin-top:16px"><button class="btn line" data-act="shareInvite">傳到 LINE</button><button class="btn" data-act="copyInvite">複製連結</button></div>`);
@@ -353,7 +443,8 @@ const acts = {
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b) acts[b.dataset.act](b.dataset); });
 dlg.addEventListener("close", () => document.body.append($("#toast")));
-dlg.addEventListener("input", e => { if (e.target.form?.id === "expense") expenseHint(); });
+dlg.addEventListener("input", e => { if (e.target.form?.id !== "expense" || e.target.type === "file") return; if (e.target.closest(".item")) itemInput(e.target); expenseHint(); });
+dlg.addEventListener("change", e => { if ("scan" in e.target.dataset) scanPhoto(e.target); });
 
 const forms = {
   async create(f, d) {
@@ -394,13 +485,23 @@ const forms = {
     dlg.close(); if (out.length) put(...out);
   },
   expense(f, d) {
-    const a = toInt(d.get("a")), n = d.get("n").trim(), m = d.get("m"), id = f.dataset.id || newId();
+    let a = toInt(d.get("a"));
+    const n = d.get("n").trim(), m = d.get("m"), id = f.dataset.id;
     if (Number.isNaN(a)) return fail(f, "金額只能填整數");
+    const list = m === "i" ? filledItems() : null;
+    if (list) {
+      if (!list.length) return fail(f, "還沒有餐點，拍照或按「加一道餐點」");
+      if (list.length > 60) return fail(f, "一筆最多 60 道餐點，請分成兩筆記");
+      const bad = list.findIndex(t => !t.n || !t.a);
+      if (bad >= 0) return fail(f, !list[bad].n ? `有一道 ${money(list[bad].a || 0)} 的餐點還沒寫名稱` : `「${list[bad].n}」的金額要填大於 0 的整數`);
+      a ||= list.reduce((t, x) => t + x.a, 0);
+    }
     if (!a) return fail(f, "還沒填金額");
     if (!n) return fail(f, "還沒寫品項");
     if (!d.get("d")) return fail(f, "還沒選日期");
     let s;
-    if (m === "e") {
+    if (list) s = itemSplit(list, a, id);
+    else if (m === "e") {
       const ids = d.getAll("s");
       if (!ids.length) return fail(f, "至少選一個人來分");
       s = equalSplit(a, ids, id);
@@ -410,7 +511,7 @@ const forms = {
       if (Number.isNaN(sum)) return fail(f, "每個人的金額只能填整數");
       if (sum !== a) return fail(f, `每個人加起來是 ${money(sum)}，跟總金額 ${money(a)} 不一樣`);
     }
-    dlg.close(); put({ k: "e", id, n, a, p: d.get("p"), s, m, d: d.get("d") });
+    dlg.close(); put({ k: "e", id, n, a, p: d.get("p"), s, m, d: d.get("d"), ...(list && { i: list }) });
   }
 };
 document.addEventListener("submit", e => { e.preventDefault(); forms[e.target.id](e.target, new FormData(e.target)); });

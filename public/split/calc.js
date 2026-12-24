@@ -7,6 +7,19 @@ export function equalSplit(amount, ids, seed = "") {
   return Object.fromEntries(ids.map((id, i) => [id, base + ((i - start + n) % n < rest ? 1 : 0)]));
 }
 
+// 按餐點分：items 是 [{ a: 小計, w: [誰吃的] }]，一個人就是個人餐點，多個人就平分。
+// total 是實付總額；跟餐點加總的差額（服務費或折扣）按每個人的餐點金額比例分。
+export function itemSplit(items, total, seed = "") {
+  const sub = {};
+  let sum = 0;
+  for (const { a, w } of items) { sum += a; for (const id of w) sub[id] = (sub[id] || 0) + a / w.length; }
+  const ids = Object.keys(sub), turn = equalSplit(1, ids, seed); // 零頭一樣大時，先給 turn 選到的人
+  const list = ids.map(id => { const x = total * sub[id] / sum, low = Math.floor(x + 1e-6); return { id, low, frac: x - low }; });
+  let rest = total - list.reduce((t, x) => t + x.low, 0);
+  list.sort((x, y) => Math.abs(y.frac - x.frac) > 1e-6 ? y.frac - x.frac : turn[y.id] - turn[x.id]);
+  return Object.fromEntries(list.map(x => [x.id, x.low + (rest-- > 0 ? 1 : 0)]));
+}
+
 // 每個人的結餘：正的是別人欠他，負的是他欠別人
 export function balances(records) {
   const b = {};

@@ -81,3 +81,9 @@ repo 的「Actions」分頁 → 左邊「更新課程資料」→「Run workflow
 1. 到 LINE Developers 建立 Provider 和 LINE Login channel。
 2. 在 channel 的「LIFF」分頁按「Add」：Size 選 Full，Endpoint URL 填 `https://ntust-planner.pages.dev/split/`，Scopes 勾 `openid` 和 `profile`，並啟用 shareTargetPicker。
 3. 把拿到的 LIFF ID 填進 `public/split/index.html` 的 `LIFF_ID`，並把 channel 設為 Published，朋友才能用。
+
+### 拍照匯入
+
+「按餐點分」可以拍菜單劃記或帳單，自動填好餐點和金額。辨識用 Cloudflare Workers AI（模型寫在 `functions/api/split/[[path]].js` 的 `MODEL`），每天有免費額度，用完當天就不能辨識，手動輸入不受影響。照片不會存下來。
+
+第一次使用要在 Cloudflare 開通：Pages 專案 →「Settings」→「Bindings」→「Add」→ 選 Workers AI，**Variable name 填 `AI`**，Production 和 Preview 都要加，再到「Deployments」對最新的部署按「Retry deployment」。
