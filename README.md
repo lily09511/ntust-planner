@@ -71,3 +71,13 @@ repo 的「Actions」分頁 → 左邊「更新課程資料」→「Run workflow
 ## 三校聯盟課程、自訂行程
 
 側欄「三校／自訂」分頁可以新增台大、師大的課（自己填課名、老師、學分、時間，可選算在哪一類學分），或打工、社團這類自訂行程（不算學分）。新增後會放進課表、參與衝堂檢查、群組比對，登入的話也會跟帳號同步。
+
+## LINE 分帳單（`/split/`）
+
+跟排課助手分開的獨立小工具，借用同一個 Cloudflare Pages 和 KV（`GROUPS`，鍵的開頭是 `split:`）。網頁在 `public/split/`，後端在 `functions/api/split/`。知道連結的人都能看和修改，資料不會自動過期。
+
+不用任何設定就能把邀請和結算分享到 LINE（手機走 LINE 分享網址，電腦改成複製文字）。想要在 LINE 裡直接選群組傳送、自動帶入 LINE 名稱，需要 LIFF：
+
+1. 到 LINE Developers 建立 Provider 和 LINE Login channel。
+2. 在 channel 的「LIFF」分頁按「Add」：Size 選 Full，Endpoint URL 填 `https://ntust-planner.pages.dev/split/`，Scopes 勾 `openid` 和 `profile`，並啟用 shareTargetPicker。
+3. 把拿到的 LIFF ID 填進 `public/split/index.html` 的 `LIFF_ID`，並把 channel 設為 Published，朋友才能用。
