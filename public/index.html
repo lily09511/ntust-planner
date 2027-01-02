@@ -79,6 +79,10 @@ select,input[type=text],input[type=search]{height:48px;border:1px solid var(--li
       <label>類型<select id="mtype"><option value="">沒有</option><option>輔系</option><option>雙主修</option></select></label>
       <label>科系<select id="mdept" disabled></select></label>
     </div>
+    <div class="row2" id="mCustom" hidden>
+      <label>名稱<input type="text" id="mname" maxlength="30" placeholder="例如：臺大經濟系（三校聯盟）"></label>
+      <label>應修學分<input type="number" id="mtotal" min="1" max="200" value="20"></label>
+    </div>
   </fieldset>
   <label>暱稱（選填）<input type="text" id="nick" maxlength="20" placeholder="例如：小明"></label>
   <button class="primary" type="submit" id="go" disabled>開始排課</button>
@@ -644,7 +648,7 @@ function card(id,extra=''){
 }
 function renderSide(){
   const p=S.profile,q=$('#q').value.trim().toLowerCase(),mc=myClass();
-  const tabs=[['req','我的必修'],['ele','本班選修'],...(p.mdept?[['minor',p.mtype]]:[]),['ge','通識'],['lang','外語'],['pe','體育'],['all','全校'],['my','三校／自訂'],['on','已排']];
+  const tabs=[['req','我的必修'],['ele','本班選修'],...(p.mdept&&p.mdept!=='X'?[['minor',p.mtype]]:[]),['ge','通識'],['lang','外語'],['pe','體育'],['all','全校'],['my','三校／自訂'],['on','已排']];
   if(!tabs.some(t=>t[0]===tab))tab='req';
   $('#tabs').innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${esc(t)}</button>`).join('');
   $('#deptFilter').hidden=tab!=='all';
@@ -674,7 +678,7 @@ function renderSide(){
     ids=ids.filter(match).filter(allowed);
     const tot=ids.length;ids=ids.slice(0,200);
     h=ids.map(id=>card(id,(tab==='minor'?`<span class="tag m">${esc(p.mtype)}</span>`:'')+(open&&S.showR&&restricted(C[id])&&!mine.has(id)?'<span class="tag x">有限制</span>':'')+(tab==='pe'&&peAllowed().includes(id)?'<span class="tag r">你的系級</span>':'')+(tab==='lang'&&engLevel(C[id])?`<span class="tag">${ENGN[engLevel(C[id])]}</span>`:''))).join('')+(tot>200?`<p class="note">只列出前 200 門，共 ${tot} 門，請用搜尋或系所縮小範圍。</p>`:'');
-    if(tab==='minor')h=`<p class="note" style="margin:0">${esc(DEPTNAME[p.mdept])} 四技各年級的必修，給你參考。實際要修哪些請看該系的${esc(p.mtype)}規定。</p>`+h;
+    if(tab==='minor')h=`<p class="note" style="margin:0">${esc(mName(p))} 四技各年級的必修，給你參考。實際要修哪些請看該系的${esc(p.mtype)}規定。</p>`+h;
   }
   $('#list').innerHTML=h||'<p class="note">沒有符合的課程。</p>';
   $('#rNote').hidden=!open;
@@ -708,7 +712,7 @@ function renderStats(){
   const geN=S.picked.filter(id=>C[id]?.dim&&!C[id].custom).length;
   $('#todo').innerHTML=(todo.length?'<span class="note">還沒排：</span>'+todo.join(''):'')+(geN>3?`<span class="gewarn">通識排了 ${geN} 門：初選時四技一次最多只能選 3 門，多的要等加退選再加。</span>`:'');
   const R=calc();$('#sGradWrap').hidden=!R.cfg;if(R.cfg)$('#sGrad').textContent=Math.max(0,R.cfg.total-R.counted-R.countedPl);
-  $('#who').textContent=`${p.nick?p.nick+' · ':''}${SEMTXT(VIEW||DATA.sem)} · ${p.sys} ${DEPTNAME[p.dept]} ${p.grade} 年級${p.cls?p.cls+'班':''}${p.mdept?' · '+p.mtype+' '+DEPTNAME[p.mdept]:''}`;
+  $('#who').textContent=`${p.nick?p.nick+' · ':''}${SEMTXT(VIEW||DATA.sem)} · ${p.sys} ${DEPTNAME[p.dept]} ${p.grade} 年級${p.cls?p.cls+'班':''}${p.mdept?' · '+p.mtype+' '+mName(p):''}`;
 }
 function render(){renderSide();renderGrid();renderStats();if(!$('#tfPanel').hidden)renderTf()}
 
@@ -733,9 +737,11 @@ function fillCls(){
 function fillMinor(){
   const t=$('#mtype').value,cur=$('#mdept').value;
   $('#mdept').disabled=!t;
-  $('#mdept').innerHTML=t?deptsOf('四技').filter(d=>d.code!==$('#dept').value).map(d=>`<option value="${esc(d.code)}">${esc(d.name)}</option>`).join(''):'<option value="">—</option>';
+  $('#mdept').innerHTML=t?deptsOf('四技').filter(d=>d.code!==$('#dept').value).map(d=>`<option value="${esc(d.code)}">${esc(d.name)}</option>`).join('')+'<option value="X">其他（自己填，例如三校聯盟、外校）</option>':'<option value="">—</option>';
   if(cur)$('#mdept').value=cur;
+  $('#mCustom').hidden=!t||$('#mdept').value!=='X';
 }
+$('#mdept').addEventListener('change',()=>{$('#mCustom').hidden=$('#mdept').value!=='X'});
 ['#sys'].forEach(s=>$(s).addEventListener('change',fillSetup));
 $('#dept').addEventListener('change',()=>{fillGrade();fillMinor()});
 $('#grade').addEventListener('change',fillCls);
@@ -744,7 +750,7 @@ $('#mtype').addEventListener('change',fillMinor);
 function showSetup(){
   $('#app').hidden=true;$('#setup').hidden=false;
   const p=S.profile;
-  if(p){$('#sys').value=p.sys;fillSetup();$('#dept').value=p.dept;fillGrade();$('#grade').value=p.grade;fillCls();$('#cls').value=p.cls;$('#mtype').value=p.mtype||'';fillMinor();if(p.mdept)$('#mdept').value=p.mdept;$('#nick').value=p.nick||''}
+  if(p){$('#sys').value=p.sys;fillSetup();$('#dept').value=p.dept;fillGrade();$('#grade').value=p.grade;fillCls();$('#cls').value=p.cls;$('#mtype').value=p.mtype||'';fillMinor();if(p.mdept)$('#mdept').value=p.mdept;$('#mname').value=p.mname||'';$('#mtotal').value=p.mtotal||20;$('#mCustom').hidden=p.mdept!=='X';$('#nick').value=p.nick||''}
   else{fillSetup();fillMinor()}
 }
 function enter(){$('#setup').hidden=true;$('#app').hidden=false;VIEW=S.view||null;if(VIEW)loadPast(VIEW).then(render);render()}
@@ -752,7 +758,7 @@ $('#setupForm').addEventListener('submit',e=>{
   e.preventDefault();
   const d=findEdu($('#sys').value,$('#dept').value);if(!d)return;
   const mt=$('#mtype').value;
-  S.profile={sys:d.sys,dept:d.code,edu:d.edu,grade:$('#grade').value,cls:$('#cls').value,mtype:mt,mdept:mt?$('#mdept').value:'',nick:$('#nick').value.trim()};
+  S.profile={sys:d.sys,dept:d.code,edu:d.edu,grade:$('#grade').value,cls:$('#cls').value,mtype:mt,mdept:mt?$('#mdept').value:'',...(mt&&$('#mdept').value==='X'?{mname:$('#mname').value.trim()||'自訂',mtotal:Math.max(1,Math.round(+$('#mtotal').value)||20)}:{}),nick:$('#nick').value.trim()};
   const mc=myClass();
   const pn=passedNames();S.picked=Object.values(mc.req).filter(ids=>ids.length===1).map(ids=>ids[0]).filter(id=>!pn.has(nn(C[id].name)));
   tab='req';save();enter();
@@ -1043,8 +1049,12 @@ const CAT={req:'系上必修',delec:'系上選修',ge:'通識',chi:'國文',eng:
 let GRAD=null,REQS=null,MINORS=null;
 /* 入學學年度：四技＝目前學年－年級＋1；二技從三年級讀起 */
 function entryYear(){const p=S.profile;if(!p||!DATA)return 0;const y=+DATA.sem.slice(0,3);return p.sys==='二技'?y-(+p.grade)+3:y-(+p.grade)+1}
+const mName=p=>p.mdept==='X'?(p.mname||'自訂'):DEPTNAME[p.mdept];
 function minorSpec(){
-  const p=S.profile;if(!p?.mdept||!MINORS)return null;const kind=p.mtype==='雙主修'?'double':'minor';
+  const p=S.profile;if(!p?.mdept)return null;const kind=p.mtype==='雙主修'?'double':'minor';
+  /* 自己填的（三校聯盟、外校）：沒有科目表，類別是「輔系／雙主修」的課都算 */
+  if(p.mdept==='X')return{custom:true,kind,total:+p.mtotal||20,items:[],picks:[],extra:[],year:0,want:0};
+  if(!MINORS)return null;
   const ys=Object.keys(MINORS.Y).filter(y=>MINORS.Y[y][kind]?.[p.mdept]).map(Number).sort((a,b)=>a-b);if(!ys.length)return{none:true,kind};
   const want=entryYear(),y=ys.includes(want)?want:(ys.filter(v=>v<=want).pop()||ys[ys.length-1]);
   return{...MINORS.Y[y][kind][p.mdept],year:y,want,kind};
@@ -1065,6 +1075,9 @@ function feNotes(no,n){const c=C[no]||Object.values(C).find(c=>c.dept==='FE'&&nn
 function classify0(no,name){
   const p=(no||'').slice(0,2).toUpperCase(),n=nn(name),dept=S.profile?.dept;
   if(p==='PE'||/^體育/.test(n))return'pe';
+  /* 沒有課號的：英文抵免、國文抵免照課名歸類，其他的才可能是外校輔系課 */
+  if(!no&&/英|English/i.test(n))return'eng';
+  if(!no&&(CHIEXP.test(n)||/國文|中文|說寫|寫作|閱讀與表達/.test(n)))return'chi';
   if(/社會實踐/.test(n))return'social';
   /* CC 是通識教育中心開的，多半是共同必修（國文、英文），也有通識課 */
   if(p==='CC'){if(!/英/.test(n)&&(CHIEXP.test(n)||/國文|中文|說寫|文學|寫作|閱讀與表達/.test(n)))return'chi';if(/英/.test(n))return'eng'}
@@ -1123,7 +1136,7 @@ function chiSplit(list){let say=0,exp=0,extra=0;list.forEach(r=>{const cr=+r.cr|
 /* 有輔系／雙主修時，多一張卡片和一條進度（跟主修分開算） */
 function minorOK(){const p=S.profile;if(!p?.mdept)return null;const M=minorEval();return M&&!M.closed&&!M.none&&M.total?M:null}
 function minorTile(){const M=minorOK();if(!M)return'';const p=S.profile,left=Math.max(0,M.total-M.has);
-  return`<div class="tile"><small>距離${esc(p.mtype)}完成</small><b>${left}</b><small>${esc(DEPTNAME[p.mdept])} · 已修 ${M.has} / ${M.total} 學分${M.pl?` · 排完這學期後還差 ${Math.max(0,left-M.pl)}`:''}</small></div>`}
+  return`<div class="tile"><small>距離${esc(p.mtype)}完成</small><b>${left}</b><small>${esc(mName(p))} · 已修 ${M.has} / ${M.total} 學分${M.pl?` · 排完這學期後還差 ${Math.max(0,left-M.pl)}`:''}</small></div>`}
 function minorRow(){const M=minorOK();if(!M)return'';const p=S.profile,left=Math.max(0,M.total-M.has),w=v=>Math.min(100,v/M.total*100);
   return`<div class="prow"><span>${esc(p.mtype)}</span><span class="pbar"><i style="width:${w(M.has)}%"></i><i class="pl" style="width:${w(M.pl)}%"></i></span><span class="pt${left?'':' done'}">${left?`${M.has} / ${M.total}，還差 ${left}${M.pl?`（排了 ${M.pl}）`:''}`:`${M.total} / ${M.total} 完成`}</span></div>`}
 function uncTxt(R){const un=R.crAll-R.counted;if(un<=0)return'';const mi=Math.min(un,R.pas.minor||0),ov=un-mi;
@@ -1172,9 +1185,9 @@ function minorEval(){
     const h=Math.min(ph,sp.pool.cr),p=Math.max(0,Math.min(ph+pp,sp.pool.cr)-h);has+=h;plc+=p;pool={...sp.pool,has:h,pl:p}}
   const extra=(sp.extra||[]).map(x=>({...x,st:find(x.names,hp)?'ok':find(x.names,pl)?'pl':'no'}));
   /* 外校、三校聯盟（沒有課號）修的輔系／雙主修課 */
-  const other=hp.filter(r=>!used.has(r)&&!r.no&&r.cat==='minor');const oCr=other.reduce((a,r)=>a+(+r.cr||0),0);has+=oCr;
+  const other=hp.filter(r=>!used.has(r)&&(!r.no||sp.custom)&&r.cat==='minor');const oCr=other.reduce((a,r)=>a+(+r.cr||0),0);has+=oCr;
   /* 應修學分可以自己改 */
-  const total=+(S.minorTotal?.[S.profile.mtype+S.profile.mdept])||sp.total;
+  const total=(sp.custom?0:+(S.minorTotal?.[S.profile.mtype+S.profile.mdept]))||sp.total;
   return{...sp,items,picks,pool,extra,other,oCr,total,defTotal:sp.total,has:Math.min(has,total),pl:Math.max(0,Math.min(has+plc,total)-Math.min(has,total))};
 }
 /* 輔系科目表的課名：修過或排了就寫那門課的名稱，沒修過只列這學期有開的名稱 */
@@ -1207,16 +1220,16 @@ function hRender(){
   $('#hEngMod').value=S.eng||'';
   const M=minorEval(),p=S.profile,stx={ok:'<span class="st ok">已修</span>',pl:'<span class="st pl">這學期排了</span>',no:'<span class="st no">未修</span>',dup:'<span class="st pl">主修必修已修</span>',share:'<span class="st ok">兼充</span>'};
   if(!p.mdept){$('#hMinorT').textContent='輔系／雙主修';$('#hMinor').innerHTML='<p class="note" style="margin:0">沒有設定輔系或雙主修。要加的話，按課表右上角「重新設定」，在「輔系／雙主修」那欄選科系。</p>'}
-  else if(M&&M.closed){$('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}`;$('#hMinor').innerHTML=`<p class="note" style="margin:0">${esc(M.closed)}（<a href="${esc(M.srcUrl)}" target="_blank" rel="noopener">教務處公告</a>）</p>`}
-  else if(!M||M.none){$('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}`;$('#hMinor').innerHTML=`<p class="note" style="margin:0">還沒有整理 ${esc(DEPTNAME[p.mdept])} 的${esc(p.mtype)}應修科目表。</p>`}
+  else if(M&&M.closed){$('#hMinorT').textContent=`${p.mtype}：${mName(p)}`;$('#hMinor').innerHTML=`<p class="note" style="margin:0">${esc(M.closed)}（<a href="${esc(M.srcUrl)}" target="_blank" rel="noopener">教務處公告</a>）</p>`}
+  else if(!M||M.none){$('#hMinorT').textContent=`${p.mtype}：${mName(p)}`;$('#hMinor').innerHTML=`<p class="note" style="margin:0">還沒有整理 ${esc(mName(p))} 的${esc(p.mtype)}應修科目表。</p>`}
   else{const w=v=>Math.min(100,v/M.total*100),left=Math.max(0,M.total-M.has);
-    $('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}（${M.kind==='double'?'跟主修分開計算':'修過的主修必修也算進來'}）`;
-    $('#hMinor').innerHTML=`<p class="note" style="margin:0 0 8px">依 <a href="${esc(M.srcUrl)}" target="_blank" rel="noopener">${esc(M.src)}</a>${M.year!==M.want?`（找不到 ${M.want} 學年度的版本，先用 ${M.year} 學年度）`:`，你是 ${M.want} 學年度入學`}。</p>
+    $('#hMinorT').textContent=`${p.mtype}：${mName(p)}（${M.kind==='double'?'跟主修分開計算':'修過的主修必修也算進來'}）`;
+    $('#hMinor').innerHTML=`<p class="note" style="margin:0 0 8px">${M.custom?'這是你自己填的，沒有科目表：修課紀錄裡類別是「輔系／雙主修」的課都會算進來（沒有課號的課會自動歸到這類），類別可以在修課紀錄表裡改。':`依 <a href="${esc(M.srcUrl)}" target="_blank" rel="noopener">${esc(M.src)}</a>${M.year!==M.want?`（找不到 ${M.want} 學年度的版本，先用 ${M.year} 學年度）`:`，你是 ${M.want} 學年度入學`}。`}</p>
     <div class="prow"><span>應修學分</span><span class="pbar"><i style="width:${w(M.has)}%"></i><i class="pl" style="width:${w(M.pl)}%"></i></span><span class="pt${left?'':' done'}">${left?`${M.has} / ${M.total}，還差 ${left}${M.pl?`（排了 ${M.pl}）`:''}`:`${M.total} 學分完成`}</span></div>
     <div class="reqg" style="margin-top:10px">${M.items.map(it=>`<div class="reqi">${stx[it.st]}<span>${esc(minorName(it))} <span class="note">${it.cr} 學分</span></span></div>`).join('')}
     ${M.picks.map(pk=>`<div class="reqi">${stx[pk.st]}<span>${esc(pk.label)} <span class="note">${pk.cr} 學分</span></span></div>`).join('')}
     ${M.pool?`<div class="reqi">${M.pool.has>=M.pool.cr?stx.ok:M.pool.pl?stx.pl:stx.no}<span>${esc(M.pool.label)} <span class="note">${M.pool.has} / ${M.pool.cr} 學分${M.pool.note?'，'+esc(M.pool.note):''}</span></span></div>`:''}</div>
-    ${M.other.length?`<div class="reqg" style="margin-top:6px"><div class="reqi">${stx.ok}<span>外校、三校聯盟的課（沒有課號）：${M.other.map(r=>esc(r.name)).join('、')} <span class="note">共 ${M.oCr} 學分</span></span></div></div>`:''}
+    ${M.other.length?`<div class="reqg" style="margin-top:6px"><div class="reqi">${stx.ok}<span>${M.custom?'已修的課':'外校、三校聯盟的課（沒有課號）'}：${M.other.map(r=>esc(r.name)).join('、')} <span class="note">共 ${M.oCr} 學分</span></span></div></div>`:''}
     <p class="note" style="margin:10px 0 0"><label>應修學分 <input type="number" id="hMinorTot" min="1" max="200" value="${M.total}" style="width:5em;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 8px"></label> ${M.total!==M.defTotal?`（科目表是 ${M.defTotal} 學分，<button class="linkbtn" id="hMinorTotReset" type="button">改回來</button>）`:'可以照系上實際規定修改'}</p>
     ${M.extra.length?`<p class="note" style="margin:12px 0 4px">應修學分以外，還要修過這些基礎課程：</p><div class="reqg">${M.extra.map(x=>`<div class="reqi">${stx[x.st]}<span>${esc(x.label)}</span></div>`).join('')}</div>`:''}
     ${M.items.some(i=>i.st==='share')&&M.kind!=='double'?'<p class="note" style="margin:10px 0 0">標「兼充」的課是修過的主修必修，也算進輔系的應修學分。</p>':''}
@@ -1264,7 +1277,7 @@ $('#hTab').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]')
 $('#hTab').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;S.hist.splice(+b.dataset.del,1);hSave()});
 $('#hReq').addEventListener('change',e=>{const n=e.target.dataset.off;if(n===undefined)return;const s=new Set(S.reqOff||[]);e.target.checked?s.add(n):s.delete(n);S.reqOff=[...s];(S.hist||[]).forEach(r=>{if(r.cat==='req'||r.cat==='delec')r.cat=classify(r.no,r.name)});hSave()});
 $('#hSync').addEventListener('change',e=>{S.histSync=e.target.checked;save()});
-$('#hMinor').addEventListener('change',e=>{if(e.target.id!=='hMinorTot')return;const p=S.profile,v=Math.round(+e.target.value);if(!(v>0))return;S.minorTotal={...(S.minorTotal||{}),[p.mtype+p.mdept]:v};hSave()});
+$('#hMinor').addEventListener('change',e=>{if(e.target.id!=='hMinorTot')return;const p=S.profile,v=Math.round(+e.target.value);if(!(v>0))return;if(p.mdept==='X'){p.mtotal=v;hSave();return}S.minorTotal={...(S.minorTotal||{}),[p.mtype+p.mdept]:v};hSave()});
 $('#hMinor').addEventListener('click',e=>{if(e.target.id!=='hMinorTotReset')return;const p=S.profile,o={...(S.minorTotal||{})};delete o[p.mtype+p.mdept];S.minorTotal=o;hSave()});
 $('#hCommon').addEventListener('change',e=>{if(e.target.id==='hEngTest'){S.engTest=e.target.checked;hSave()}if(e.target.id==='hEngMod'){S.eng=e.target.value;hSave();render()}});
 $('#hSet').addEventListener('change',e=>{const k=e.target.dataset.set;if(!k)return;const d=S.profile.dept;S.gradSet={...(S.gradSet||{})};S.gradSet[d]={...(S.gradSet[d]||{}),[k]:+e.target.value||0};hSave()});
