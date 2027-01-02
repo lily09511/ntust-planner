@@ -1158,7 +1158,7 @@ function minorEval(){
   const used=new Set();let has=0,plc=0;
   const items=(sp.items||[]).map(it=>{const r=find(it.names,hp),q=!r&&find(it.names,pl);let st='no';
     if(r){used.add(r);if(r.cat==='req'){/* 輔系：修過的主修必修可以算進輔系應修學分。雙主修辦法第七條：兩系都是唯一必修、沒有替代科目的才能兼充 */if(sp.kind!=='double'||it.names.length===1){st='share';has+=it.cr}else st='dup'}else{st='ok';has+=it.cr}}else if(q){used.add(q);st='pl';plc+=it.cr}
-    return{...it,st}});
+    return{...it,st,took:(r||q)?.name||''}});
   const picks=(sp.picks||[]).map(pk=>{const okO=pk.options.find(o=>o.every(n=>find([n],hp)));const plO=!okO&&pk.options.find(o=>o.every(n=>find([n],[...hp,...pl])));
     if(okO){o2u(okO,hp);has+=pk.cr}else if(plO){plc+=pk.cr}return{...pk,st:okO?'ok':plO?'pl':'no'}});
   function o2u(o,list){o.forEach(n=>{const r=find([n],list);if(r)used.add(r)})}
@@ -1167,6 +1167,11 @@ function minorEval(){
   const extra=(sp.extra||[]).map(x=>({...x,st:find(x.names,hp)?'ok':find(x.names,pl)?'pl':'no'}));
   return{...sp,items,picks,pool,extra,has:Math.min(has,sp.total),pl:Math.max(0,Math.min(has+plc,sp.total)-Math.min(has,sp.total))};
 }
+/* 輔系科目表的課名：修過或排了就寫那門課的名稱，沒修過只列這學期有開的名稱 */
+let openNames=null;
+function minorName(it){if(it.took)return it.took;
+  if(!openNames||openNames.c!==C){openNames=new Set();openNames.c=C;Object.values(C).forEach(c=>{if(c&&!c.pseudo)openNames.add(nn(c.name))})}
+  const on=it.names.filter(n=>openNames.has(nn(n)));return on.length?on.join(' / '):it.names[0]+'（這學期沒開）'}
 function hOpen(){reclass();$('#hv').hidden=false;hRender()}
 function hRender(){
   const R=calc(),cfg=R.cfg,f=v=>v.toFixed(2);
@@ -1194,7 +1199,7 @@ function hRender(){
     $('#hMinorT').textContent=`${p.mtype}：${DEPTNAME[p.mdept]}（${M.kind==='double'?'跟主修分開計算':'修過的主修必修也算進來'}）`;
     $('#hMinor').innerHTML=`<p class="note" style="margin:0 0 8px">依 <a href="${esc(M.srcUrl)}" target="_blank" rel="noopener">${esc(M.src)}</a>${M.year!==M.want?`（找不到 ${M.want} 學年度的版本，先用 ${M.year} 學年度）`:`，你是 ${M.want} 學年度入學`}。</p>
     <div class="prow"><span>應修學分</span><span class="pbar"><i style="width:${w(M.has)}%"></i><i class="pl" style="width:${w(M.pl)}%"></i></span><span class="pt${left?'':' done'}">${left?`${M.has} / ${M.total}，還差 ${left}${M.pl?`（排了 ${M.pl}）`:''}`:`${M.total} 學分完成`}</span></div>
-    <div class="reqg" style="margin-top:10px">${M.items.map(it=>`<div class="reqi">${stx[it.st]}<span>${esc(it.names.join(' / '))} <span class="note">${it.cr} 學分</span></span></div>`).join('')}
+    <div class="reqg" style="margin-top:10px">${M.items.map(it=>`<div class="reqi">${stx[it.st]}<span>${esc(minorName(it))} <span class="note">${it.cr} 學分</span></span></div>`).join('')}
     ${M.picks.map(pk=>`<div class="reqi">${stx[pk.st]}<span>${esc(pk.label)} <span class="note">${pk.cr} 學分</span></span></div>`).join('')}
     ${M.pool?`<div class="reqi">${M.pool.has>=M.pool.cr?stx.ok:M.pool.pl?stx.pl:stx.no}<span>${esc(M.pool.label)} <span class="note">${M.pool.has} / ${M.pool.cr} 學分${M.pool.note?'，'+esc(M.pool.note):''}</span></span></div>`:''}</div>
     ${M.extra.length?`<p class="note" style="margin:12px 0 4px">應修學分以外，還要修過這些基礎課程：</p><div class="reqg">${M.extra.map(x=>`<div class="reqi">${stx[x.st]}<span>${esc(x.label)}</span></div>`).join('')}</div>`:''}
